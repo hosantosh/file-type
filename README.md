@@ -1,5 +1,23 @@
 # PS5 File Type 1.6 (31 Dec 2026)
 
+**Find out what a file on your PS5 really is, and which program opens it.**
+
+Downloads for a jailbroken PS5 often have a wrong or unclear ending: is it an FFPKG game image, an exFAT image, a PKG, a payload or just an
+archive? PS5 File Type looks inside the file instead of trusting its name.
+
+- **Real type from the header:** game images (FFPKG, exFAT, FFPFS, FFPFSC), PS4 and PS5 packages, signed programs and payloads, archives, pictures,
+  sound and scripts, with the proof it found.
+- **Name check:** says when the ending is wrong and which one fits.
+- **What to do with it:** names the tool that opens or installs it, such as ShadowMount+.
+- **Its own page** on the PS5, a phone or a PC: choose a folder and a file, or check a whole folder at once.
+- **Icon in the Media bar,** added with one button.
+- **One file, about 4 MB of memory,** needs only elfldr. Only one copy runs, and a watchdog ends it if it gets stuck.
+
+It is made for personal use with your own files and has been run on one console, with firmware 14.20. It does not jailbreak anything, and it does not
+unpack, decrypt or install files.
+
+## Details
+
 `filetype.elf` for a jailbroken PS5 (made for firmware 14.20). It reads a file's header, says what the file really is,
 whether its name fits, and what opens or installs it. It also shows whether elfldr, ShadowMount+ and a web explorer are
 running. It only reads files. The only things it writes are `launch.log`, `launch.old.log` and a small `running` mark beside them, and the icon for the Media bar
