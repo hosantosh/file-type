@@ -10,14 +10,17 @@
 #include <windows.h>
 void plat_init(void) { WSADATA w; WSAStartup(0x202, &w); }
 uint32_t plat_fw(void) { const char *f = getenv("FT_FW"); return f ? (uint32_t)strtoul(f, 0, 16) : 0x14200000; }
+static int gone(int pid) { DWORD c = 0; HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, (DWORD)pid); if (!h) return 1; GetExitCodeProcess(h, &c); CloseHandle(h); return c != STILL_ACTIVE; }
 int plat_procs(proc_t *o, int max) {
   char b[600]; int n = 0; const char *e = getenv("FT_PROCS");
   if (!e) return 0;
   if (!strcmp(e, "fail")) return -1;
   snprintf(b, sizeof b, "%s", e);
-  for (char *t = strtok(b, ","); t && n < max; t = strtok(NULL, ",")) { char *c = strchr(t, ':'); if (!c) continue; *c = 0; snprintf(o[n].name, sizeof o[n].name, "%.19s", t); o[n++].pid = atoi(c + 1); }
+  for (char *t = strtok(b, ","); t && n < max; t = strtok(NULL, ",")) { char *c = strchr(t, ':'); if (!c) continue; *c = 0; if (!strncmp(t, "filetype", 8) && gone(atoi(c + 1))) continue; snprintf(o[n].name, sizeof o[n].name, "%.19s", t); o[n++].pid = atoi(c + 1); }
   return n;
 }
+int plat_pid(void) { return (int)GetCurrentProcessId(); }
+void plat_end_process(int pid, int force) { HANDLE h; if (force && (h = OpenProcess(PROCESS_TERMINATE, 0, (DWORD)pid))) { TerminateProcess(h, 9); CloseHandle(h); } }
 void plat_name_self(const char *n) { (void)n; }
 void plat_notify(const char *t) { printf("[notification] %s\n", t); fflush(stdout); }
 static LONG WINAPI on_crash(EXCEPTION_POINTERS *e) { (void)e; life_crash("test exception"); return 0; }

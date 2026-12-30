@@ -22,6 +22,8 @@ typedef struct { int pid; char name[40]; } proc_t;
 void plat_init(void);
 uint32_t plat_fw(void);                       /* 0x14200000, 0 = not known */
 int plat_procs(proc_t *out, int max);         /* -1 = could not be read */
+int plat_pid(void);
+void plat_end_process(int pid, int force);    /* force 0 = ask it to end (SIGTERM), 1 = end it */
 void plat_name_self(const char *name);
 void plat_notify(const char *text);
 void plat_crash_handlers(void);

@@ -18,7 +18,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define VERSION "1.1"
+#define VERSION "1.2"
 #ifndef BUILD_DATE
 #define BUILD_DATE "(no date)"
 #endif
@@ -27,6 +27,8 @@
 #else
 #define PORT 9797
 #endif
+#define ASKPORT (PORT + 1)                    /* only while asking whether to replace a running copy */
+#define ASK_S 120                             /* no answer for so long means no */
 #define PATHMAX 1024
 #define PAGE_MAX (4u << 20)                   /* memory one page may take */
 #define ASK_MS 5000                           /* a request has to be here within this */
@@ -40,6 +42,8 @@ typedef struct { char *p; size_t n, cap; int full; } sb_t; /* full: 1 = no memor
 static env_t g_env;
 static time_t g_env_at;
 static int g_quit;
+static int g_answer;                          /* 1 = replace the running copy, -1 = leave it */
+static char g_key[24], g_question[400];       /* set while asking */
 static sb_t g_page;                           /* the one page being made */
 
 static void put(sb_t *b, const char *s, size_t k) {
@@ -197,7 +201,7 @@ static void page_folder(sb_t *b, const char *path, int scan, int from) {
   if (scan) { log_line("SCAN %s: %d entries, from number %d", path, n, from + 1); g_sync = 0; } /* one flush at the end */
   long long end = plat_ms() + plat_tune("FT_SCAN", SCAN_MS);
   out(b, "<table><tr><th>Name</th><th>Size</th>%s</tr>", scan ? "<th>Real type</th>" : "");
-  for (i = from; i < n && !b->full && !(scan && i > from && plat_ms() > end); i++) {
+  for (i = from; i < n && !b->full && !(scan && i > from && (g_stop || plat_ms() > end)); i++) {
     join(f, sizeof f, path, v[i].name); size_text(v[i].size, sz, sizeof sz);
     out(b, "<tr><td><a href=\"%s?p=", v[i].dir ? "/ls" : "/check"); url(b, f); out(b, "\">"); esc(b, v[i].name); out(b, "%s</a></td><td>%s</td>", v[i].dir ? "/" : "", v[i].dir ? "folder" : sz);
     if (scan && v[i].dir) out(b, "<td></td>");
@@ -365,6 +369,20 @@ static int serve(sock_t c) {
   char hn[128]; snprintf(hn, sizeof hn, "%s", host); char *col = strchr(hn, ':'); if (col) *col = 0;
 
   if (!host_ok(host)) { status = "403 Forbidden"; out(b, "Open this page by the console's IP address."); type = "text/plain"; }
+  else if (g_key[0]) { /* asking: nothing but the question is served */
+    char want[40]; snprintf(want, sizeof want, "k=%s", g_key);
+    int yes = !strcmp(t, "/yes"), no = !strcmp(t, "/no");
+    if (!strcmp(t, "/ping")) { type = "text/plain"; out(b, "filetype-ask " VERSION); ping = 1; }
+    else if (post && (yes || no) && qs && !strcmp(qs, want)) {
+      g_answer = yes ? 1 : -1;
+      head(b, "PS5 File Type"); out(b, yes ? "<h1>Replacing the running copy</h1><p>It is being stopped. This can take up to half a minute; then the new one is on <a href=\"http://" : "<h1>Nothing changed</h1><p>The running copy stays: <a href=\"http://");
+      esc(b, hn); out(b, ":%d/\">its page</a>.</p></body></html>", PORT);
+    } else if (post) status = "403 Forbidden";
+    else {
+      head(b, "PS5 File Type - already running"); out(b, "<h1>Already running</h1><div class=\"card\">"); lines(b, "", g_question);
+      out(b, "</div><form method=\"post\" action=\"/yes?k=%s\"><button class=\"b\">Yes, stop it and start this one</button></form><form method=\"post\" action=\"/no?k=%s\"><button class=\"b\">No, keep the running one</button></form></body></html>", g_key, g_key);
+    }
+  }
   else if (post && !strcmp(t, "/quit")) { g_quit = 1; head(b, "Stopped"); out(b, "<h1>PS5 File Type has stopped</h1><p>Send filetype.elf again to use it.</p></body></html>"); }
   else if (post) { status = "405 Method Not Allowed"; }
   else if (!strcmp(t, "/")) page_home(b, hn);
@@ -422,38 +440,119 @@ static int ask_older(const char *arg) {
   return ok;
 }
 
+static sock_t open_port(int port, int tries) {
+  struct sockaddr_in a; int on = 1, ok = 0; sock_t s = socket(AF_INET, SOCK_STREAM, 0);
+  if (s == BAD_SOCK) return s;
+#ifndef _WIN32
+  setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+#endif
+  (void)on;
+  memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons((uint16_t)port); a.sin_addr.s_addr = htonl(INADDR_ANY);
+  for (int i = 0; i < tries && !(ok = !bind(s, (struct sockaddr *)&a, sizeof a)); i++) { beat(); if (i + 1 < tries) plat_sleep_ms(500); }
+  if (!ok || listen(s, 8) || plat_nonblock(s)) { int e = errno; sock_close(s); errno = e; return BAD_SOCK; }
+  g_socks++;
+  return s;
+}
+
+/* one turn of waiting, at most a second. 1 = somebody used the page, 0 = nobody, -1 = the network is broken */
+static int turn(sock_t s) {
+  beat();
+  int w = plat_wait(s, 0, 1000), used;
+  if (!w) return 0;
+  sock_t c = w < 0 ? BAD_SOCK : accept(s, NULL, NULL);
+  if (c == BAD_SOCK) return w > 0 && plat_again() ? 0 : -1;
+  g_socks++; used = serve(c); sock_close(c); g_socks--;
+  return used;
+}
+
+/* ---- only one copy at a time ---- */
+#define NAME "filetype.elf"
+#define NAME_ASK "filetype-new.elf"           /* this one's name until it may take over */
+typedef struct { char version[32]; int answers, n, pid[8], asking; } copy_t;
+
+static void find_copies(copy_t *c) { /* by its page and by the process list, so a stuck copy is found too */
+  static proc_t p[512]; static char t[2048]; int st;
+  memset(c, 0, sizeof *c);
+  int k = http_local(PORT, "/ping", NULL, t, sizeof t, &st);
+  if (k > 0 && st == 200 && !strncmp(t, "filetype ", 9)) { c->answers = 1; snprintf(c->version, sizeof c->version, "%.20s", t + 9); }
+  int n = plat_procs(p, 512);
+  for (int i = 0; i < n; i++) if (p[i].pid != plat_pid()) {
+    if (!strcmp(p[i].name, NAME) && c->n < 8) c->pid[c->n++] = p[i].pid;
+    if (!strcmp(p[i].name, NAME_ASK)) c->asking = 1;
+  }
+}
+static int newer(const char *a, const char *b) { /* 1 = a is newer, 0 = the same, -1 = older */
+  int x = 0, y = 0, v = 0, w = 0; sscanf(a, "%d.%d", &x, &y); sscanf(b, "%d.%d", &v, &w);
+  return x != v ? (x > v ? 1 : -1) : y != w ? (y > w ? 1 : -1) : 0;
+}
+
+/* 1 = the user allows it, 0 = no, or no answer, or no way to ask */
+static int may_replace(const copy_t *c, const char *ip, const char **why) {
+  static char m[600]; char ver[60];
+  if (c->answers) snprintf(ver, sizeof ver, "version %s", c->version); else snprintf(ver, sizeof ver, "it does not answer");
+  int d = c->answers ? newer(VERSION, c->version) : 0;
+  snprintf(g_question, sizeof g_question, "PS5 File Type is already running (%s).\n%s\nOnly one copy may run. Stop the running one and start this one?%s", ver,
+           !c->answers ? "The running copy is busy or stuck. This one is version " VERSION "." : d > 0 ? "This one is newer: version " VERSION "." : d < 0 ? "Careful: this one is OLDER, version " VERSION "." : "This one is the same version.",
+           c->answers ? "" : " If it does not react within 25 seconds, it is ended by force.");
+  *why = "the question could not be shown, so the running copy stays";
+  sock_t s = open_port(ASKPORT, 1);
+  if (s == BAD_SOCK) { log_line("ERROR port %d for the question could not be opened: %s", ASKPORT, strerror(errno)); return 0; }
+  snprintf(g_key, sizeof g_key, "%08x%04x", (unsigned)(plat_ms() * 2654435761u) ^ (unsigned)time(NULL), (unsigned)plat_pid() & 0xffff);
+  log_line("ALREADY RUNNING %s, %d process%s%s", ver, c->n, c->n == 1 ? "" : "es", d > 0 ? "; this one is newer" : d < 0 ? "; this one is older" : "");
+  log_line("ASK %s | answer at http://%s:%d/ | key %s", g_question, ip, ASKPORT, g_key);
+  snprintf(m, sizeof m, "PS5 File Type is already running (%s). Start version " VERSION " instead?\nAnswer: http://%s:%d", ver, ip, ASKPORT);
+  plat_notify(m);
+  int wait = plat_tune("FT_ASK", ASK_S), bad = 0; long long end = plat_ms() + wait * 1000LL;
+  g_answer = 0;
+  while (!g_answer && !g_stop && bad < 20 && plat_ms() < end) { step("waiting for the answer"); if (turn(s) < 0) { bad++; plat_sleep_ms(500); } }
+  sock_close(s); g_socks--; g_key[0] = 0;
+  *why = g_answer < 0 ? "the running copy stays, as you chose" : "no answer, so the running copy stays";
+  log_line("ANSWER %s", g_answer > 0 ? "yes, replace it" : g_answer < 0 ? "no" : "none");
+  return g_answer > 0;
+}
+
+/* asked by its page, then by a signal, then by force. 1 = really gone */
+static int stop_copies(void) {
+  static char t[2048]; copy_t c; int st; long long t0 = plat_ms(); int stage = 0;
+  int soft = plat_tune("FT_SOFT", 8) * 1000, hard = plat_tune("FT_HARD", 25) * 1000;
+  http_local(PORT, "/quit", "", t, sizeof t, &st);
+  for (;;) {
+    step("waiting for the running copy to end");
+    find_copies(&c);
+    long long ms = plat_ms() - t0;
+    if (!c.answers && !c.n) { log_line("STOPPED the running copy after %d ms%s", (int)ms, stage == 2 ? ", by force" : ""); return 1; }
+    if (stage == 0 && ms > soft) { stage = 1; for (int i = 0; i < c.n; i++) { log_line("WARN process %d does not react to its page: asked by a signal", c.pid[i]); plat_end_process(c.pid[i], 0); } }
+    if (stage == 1 && ms > hard) { stage = 2; for (int i = 0; i < c.n; i++) { log_line("WARN process %d still runs: ended by force", c.pid[i]); plat_end_process(c.pid[i], 1); } }
+    if (ms > hard + 5000) { log_line("ERROR the running copy could not be ended"); return 0; }
+    plat_sleep_ms(200);
+  }
+}
+
 /* everything between life_start() and life_end(): any `return` here ends the program the normal way */
 static int run(const char *arg, const char **why, const char **screen) {
-  static char t[4096], m[256]; char ip[64], fw[24]; int st, on = 1, ok = 0; struct sockaddr_in a;
+  static char m[256]; char ip[64], fw[24]; copy_t c;
+  plat_name_self(NAME_ASK);
+  my_address(ip, sizeof ip);
   step("looking for a copy that already runs");
-  int k = http_local(PORT, "/ping", NULL, t, sizeof t, &st);
-  if (k > 0 && !strncmp(t, "filetype ", 9)) {
-    if (arg[0] && !strcmp(t, "filetype " VERSION) && ask_older(arg)) { *why = "the copy that already runs has answered"; return 0; }
-    log_line("another copy (%s) is running: it is asked to end", t);
-    http_local(PORT, "/quit", "", t, sizeof t, &st);
-    for (int i = 0; i < 40 && http_local(PORT, "/ping", NULL, t, sizeof t, &st) > 0; i++) plat_sleep_ms(250);
-  }
+  find_copies(&c);
+  if (c.asking) { *why = "another start is already waiting for your answer"; *screen = "PS5 File Type: another start is already waiting for your answer"; return 0; }
+  if (c.answers || c.n) {
+    if (arg[0] && c.answers && !newer(VERSION, c.version) && ask_older(arg)) { *why = "the copy that already runs has answered"; return 0; }
+    if (!may_replace(&c, ip, why)) { *screen = "PS5 File Type: the running copy stays"; return 0; }
+    if (!stop_copies()) { *why = "the running copy could not be ended"; *screen = "PS5 File Type: the running copy could not be ended.\nSee launch.log"; return 1; }
+  } else log_line("no other copy is running");
   log_mark();
-  plat_name_self("filetype.elf");
+  plat_name_self(NAME);
   log_line("LOADED: an ELF loader started this program on firmware %s", fw_text(plat_fw(), fw, sizeof fw));
   env_fresh(1);
   if (arg[0]) print_check(arg);
 
   step("opening the page's port");
-  sock_t s = socket(AF_INET, SOCK_STREAM, 0);
-  if (s == BAD_SOCK) { log_line("ERROR socket: %s", strerror(errno)); *why = "no network connection could be made"; *screen = "PS5 File Type ended: no network socket.\nSee launch.log"; return 1; }
-  g_socks++;
-#ifndef _WIN32
-  setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
-#endif
-  (void)on;
-  memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(PORT); a.sin_addr.s_addr = htonl(INADDR_ANY);
-  for (int i = 0; i < 12 && !(ok = !bind(s, (struct sockaddr *)&a, sizeof a)); i++) { beat(); plat_sleep_ms(500); }
-  if (!ok || listen(s, 8) || plat_nonblock(s)) {
-    log_line("ERROR port %d could not be opened: %s", PORT, strerror(errno)); sock_close(s); g_socks--;
+  sock_t s = open_port(PORT, 12);
+  if (s == BAD_SOCK) {
+    log_line("ERROR port %d could not be opened: %s", PORT, strerror(errno));
     *why = "the port is in use"; *screen = "PS5 File Type ended: port 9797 is in use.\nSee launch.log"; return 1;
   }
-  my_address(ip, sizeof ip);
   log_line("READY open http://%s:%d (or http://127.0.0.1:%d in the PS5's browser)", ip, PORT, PORT);
   snprintf(m, sizeof m, "PS5 File Type %s is ready\nOpen http://%s:%d in the browser", VERSION, ip, PORT);
   if (!arg[0]) plat_notify(m);
@@ -466,17 +565,10 @@ static int run(const char *arg, const char **why, const char **screen) {
     if (g_stop) { *why = "stopped from outside"; break; }
     if (plat_ms() - used > idle) { *why = "nobody used it for 15 minutes"; *screen = "PS5 File Type has stopped: not used for 15 minutes"; break; }
     if (fails > 20) { *why = "the network stopped answering (rest mode?)"; *screen = "PS5 File Type ended: the network stopped answering"; code = 1; break; }
-    int w = plat_wait(s, 0, 1000);
-    if (!w) continue;
-    sock_t c = w < 0 ? BAD_SOCK : accept(s, NULL, NULL);
-    if (c == BAD_SOCK) {
-      if (w > 0 && plat_again()) continue;
-      if (!fails++) log_line("ERROR waiting for the browser: %s", strerror(errno));
-      plat_sleep_ms(500); continue;
-    }
-    g_socks++; fails = 0;
-    if (serve(c)) used = plat_ms();
-    sock_close(c); g_socks--;
+    int u = turn(s);
+    if (u >= 0) fails = 0;
+    if (u > 0) used = plat_ms();
+    if (u < 0) { if (!fails++) log_line("ERROR waiting for the browser: %s", strerror(errno)); plat_sleep_ms(500); }
   }
   sock_close(s); g_socks--;
   return code;

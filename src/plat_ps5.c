@@ -27,6 +27,8 @@ extern char __text_end[] __attribute__((visibility("hidden")));
 
 void plat_init(void) { signal(SIGPIPE, SIG_IGN); }
 uint32_t plat_fw(void) { return kernel_get_fw_version(); }
+int plat_pid(void) { return (int)getpid(); }
+void plat_end_process(int pid, int force) { if (pid > 1 && pid != getpid()) kill(pid, force ? SIGKILL : SIGTERM); }
 void plat_name_self(const char *n) { syscall(SYS_thr_set_name, -1, n); }
 
 /* as elfldr's own search: entries of ki_structsize bytes, pid at 72, thread name at 447 */

@@ -24,9 +24,9 @@ bg "$ZIG" cc $PC tests/test_env.c src/res.c $L -lws2_32 -o "$W/e.exe"
 bg "$ZIG" cc $PC src/main.c src/advice.c $S $L -lws2_32 -o "$W/filetype_pc.exe"
 bg "$ZIG" cc $PC src/selftest.c src/res.c $L -lws2_32 -o "$W/selftest_pc.exe"
 for p in "${pids[@]}"; do wait "$p"; done
+if [ -n "$KEEP" ]; then mkdir -p "$KEEP"; cp "$T"/*.exe "$KEEP"; fi
 "$T/e.exe"
 python tests/make_samples.py "$W/samples"
 "$T/t.exe" "$W/samples" 2000
 python tests/test_life.py "$W"
-if [ -n "$KEEP" ]; then mkdir -p "$KEEP"; cp "$T"/*.exe "$KEEP"; fi
 ls -l FileType/filetype.elf filetype-test.elf

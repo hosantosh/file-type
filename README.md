@@ -1,10 +1,11 @@
-# PS5 File Type 1.1 (30 Dec 2026)
+# PS5 File Type 1.2 (31 Dec 2026)
 
 `filetype.elf` for a jailbroken PS5 (made for firmware 14.20). It reads a file's header, says what the file really is,
 whether its name fits, and what opens or installs it. It also shows whether elfldr, ShadowMount+ and a web explorer are
 running. It only reads files. The only things it writes are `launch.log`, `launch.old.log` and a small `running` mark beside them.
 
-**Run on a PS5 with firmware 14.20 on 31 Dec 2026:** start test, page, files, folder check and stop all worked. Not yet tried on a
+**Ran on a PS5 with firmware 14.20 on 31 Dec 2026:** start test, page, files, folder check and stop (1.1); 1.2 asking, No, Yes and
+replacing 1.1. Not yet tried on a
 console: the crash report, the hang watchdog ending the program, the 15-minute stop, and starting it from websrv.
 
 ## Use
@@ -24,6 +25,14 @@ console: the crash report, the hang watchdog ending the program, the 15-minute s
 way to pass a marked file to another program: choose it on this ELF's page, or paste its path there.
 
 Anyone on your home network can open the page while it runs and see file names. "Stop this program" ends it.
+
+## Only one copy at a time
+
+A new start looks for a running copy, by its page and in the process list. If there is one, it says which version runs and asks: on the
+PS5's screen, on `http://<PS5 address>:9798`, and in the window of `send-filetype.ps1` (`-Replace` answers yes at once). No, or no answer
+in 2 minutes: the running copy stays and the new one ends. Yes: the running copy is stopped the normal way (by a signal after 8 seconds, by
+force after 25, only if it does not react), and the new one goes on when it is really gone. While the question is open the new one only waits
+(about 4 MB). A file picked in websrv with the same version running is checked by the running copy, without a question.
 
 ## How it protects the console
 
