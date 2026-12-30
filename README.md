@@ -1,4 +1,4 @@
-# PS5 File Type 1.6 (31 Dec 2026)
+# PS5 File Type 1.7 (31 Dec 2026)
 
 **Find out what a file on your PS5 really is, and which program opens it.**
 
@@ -13,7 +13,7 @@ archive? PS5 File Type looks inside the file instead of trusting its name.
 - **Icon in the Media bar,** added with one button.
 - **One file, about 4 MB of memory,** needs only elfldr. Only one copy runs, and a watchdog ends it if it gets stuck.
 
-**Download:** `filetype.elf` from the [latest release](https://github.com/hosantosh/file-type/releases/latest).
+**Download:** `filetype.elf` from the [latest release](https://github.com/hosantosh/file-type/releases/latest), or [straight from the repository](https://github.com/hosantosh/file-type/raw/main/filetype.elf).
 
 It is made for personal use with your own files and has been run on one console, with firmware 14.20. It does not jailbreak anything, and it does not
 unpack, decrypt or install files.
