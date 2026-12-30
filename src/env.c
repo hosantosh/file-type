@@ -159,7 +159,7 @@ void env_check(env_t *e) {
       if (k > 0 && st == 200 && strstr(t, "\"tasks\"")) {
         tool_t *w = &e->web[e->nweb++];
         snprintf(w->name, sizeof w->name, "PS5 Web File Manager"); w->pid = pid ? pid : -1; w->port = q; w->compat = C_YES;
-        snprintf(w->note, sizeof w->note, "It tells no version number (it shows it on its own page). It can start this ELF but cannot pass on the file you marked: choose the file on this page, or paste its path.");
+        snprintf(w->note, sizeof w->note, "It tells no version number (it shows it on its own page). Not needed: choose the file on this page.");
         break;
       }
     }
@@ -174,7 +174,7 @@ void env_check(env_t *e) {
     snprintf(w->name, sizeof w->name, "PS5 File Explorer"); w->port = 5905; w->compat = C_YES; w->pid = -1;
     if (json_get(t, "pid", v, sizeof v)) w->pid = atoi(v);
     if (json_get(t, "tag", v, sizeof v)) snprintf(w->version, sizeof w->version, "%s", v);
-    snprintf(w->note, sizeof w->note, "It cannot pass on the file you marked: choose the file on this page, or paste its path.");
+    snprintf(w->note, sizeof w->note, "Not needed: choose the file on this page.");
   }
   pid = find(p, n, "websrv.elf");
   if (port_busy(8080) == 1 && http_local(8080, "/version", NULL, t, sizeof t, &st) > 0 && json_get(t, "tag", v, sizeof v)) {
@@ -183,11 +183,11 @@ void env_check(env_t *e) {
     snprintf(w->version, sizeof w->version, "%s", v);
     json_get(t, "api", v, sizeof v);
     w->compat = !strcmp(v, "1") ? C_YES : C_UNSURE;
-    snprintf(w->note, sizeof w->note, "Works with this ELF directly: with the FileType folder in /data/homebrew, open FileType there, pick a file, and it is checked.");
+    snprintf(w->note, sizeof w->note, "%s", e->fw >= 0x14000000 ? "Not needed: choose the file on this page. The official 0.35 and older does not start on 14.xx, so this is a rebuilt or newer one." : "Not needed: choose the file on this page.");
   } else if (pid) {
     tool_t *w = &e->web[e->nweb++];
     snprintf(w->name, sizeof w->name, "websrv (homebrew launcher)"); w->pid = pid; w->compat = C_UNSURE;
-    snprintf(w->note, sizeof w->note, "Running, but it did not answer on port 8080.");
+    snprintf(w->note, sizeof w->note, "Running, but it did not answer on port 8080. Not needed: choose the file on this page.");
   }
   for (int i = 0; i < n; i++) {
     size_t o = strlen(e->others), k = strlen(p[i].name);

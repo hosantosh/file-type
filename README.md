@@ -1,12 +1,12 @@
-# PS5 File Type 1.2 (31 Dec 2026)
+# PS5 File Type 1.3 (31 Dec 2026)
 
 `filetype.elf` for a jailbroken PS5 (made for firmware 14.20). It reads a file's header, says what the file really is,
 whether its name fits, and what opens or installs it. It also shows whether elfldr, ShadowMount+ and a web explorer are
 running. It only reads files. The only things it writes are `launch.log`, `launch.old.log` and a small `running` mark beside them.
 
 **Ran on a PS5 with firmware 14.20 on 31 Dec 2026:** start test, page, files, folder check and stop (1.1); 1.2 asking, No, Yes and
-replacing 1.1. Not yet tried on a
-console: the crash report, the hang watchdog ending the program, the 15-minute stop, and starting it from websrv.
+replacing 1.1; 1.3 start test, page, file, folder check and stop. Not yet tried on a
+console: the crash report, the hang watchdog ending the program and the 15-minute stop.
 
 ## Use
 
@@ -15,14 +15,13 @@ console: the crash report, the hang watchdog ending the program, the 15-minute s
    page, takes about 4 seconds, shows "all 8 checks passed" on the PS5 and ends. Go on only if it passed. Close games before.
 3. Send the ELF, either way:
    - `powershell -ExecutionPolicy Bypass -File send-filetype.ps1 <PS5 address>` (keeps `launch-pc.log` on the PC), or
-   - UniversalPayloadSender, port 9021, file `FileType\filetype.elf`.
+   - UniversalPayloadSender, port 9021, file `filetype.elf`.
 4. A message on the PS5 gives the address. Open `http://127.0.0.1:9797` in the PS5's browser, or
    `http://<PS5 address>:9797` on a PC or phone.
 5. Choose a folder, then a file. "Check all files here" checks a whole folder, 20 seconds at a time, with a Continue button.
 
-**Choosing the file in a web explorer (websrv):** copy the folder `FileType` to `/data/homebrew/`, open websrv
-(`http://<PS5 address>:8080`), start **File Type** and pick the file. The PS5 Web File Manager and PS5 File Explorer have no
-way to pass a marked file to another program: choose it on this ELF's page, or paste its path there.
+**It needs nothing but elfldr**, which loads it. Files are chosen on its own page; no web explorer is needed. It only shows whether
+ShadowMount+, PS5 Web File Manager, PS5 File Explorer or websrv run. websrv 0.35 and older does not start on firmware 14.xx (its issue #60).
 
 Anyone on your home network can open the page while it runs and see file names. "Stop this program" ends it.
 
@@ -32,7 +31,7 @@ A new start looks for a running copy, by its page and in the process list. If th
 PS5's screen, on `http://<PS5 address>:9798`, and in the window of `send-filetype.ps1` (`-Replace` answers yes at once). No, or no answer
 in 2 minutes: the running copy stays and the new one ends. Yes: the running copy is stopped the normal way (by a signal after 8 seconds, by
 force after 25, only if it does not react), and the new one goes on when it is really gone. While the question is open the new one only waits
-(about 4 MB). A file picked in websrv with the same version running is checked by the running copy, without a question.
+(about 4 MB).
 
 ## How it protects the console
 

@@ -4,7 +4,7 @@
 #   powershell -ExecutionPolicy Bypass -File send-filetype.ps1 192.168.1.50
 #   -Replace     answers "yes" when a copy already runs; without it you are asked here
 param([Parameter(Mandatory)][string]$Ps5, [switch]$Test, [switch]$Replace, [int]$Port = 9021, [int]$PagePort = 9797, [int]$Listen = 12)
-$elf = Join-Path $PSScriptRoot $(if ($Test) { 'filetype-test.elf' } else { 'FileType\filetype.elf' })
+$elf = Join-Path $PSScriptRoot $(if ($Test) { 'filetype-test.elf' } else { 'filetype.elf' })
 $log = Join-Path $PSScriptRoot 'launch-pc.log'
 function Say($t) { $l = '{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $t; Write-Host $l; Add-Content -LiteralPath $log -Value $l -Encoding UTF8 }
 function Connect($port, $ms) {

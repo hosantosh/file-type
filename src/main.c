@@ -18,7 +18,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define VERSION "1.2"
+#define VERSION "1.3"
 #ifndef BUILD_DATE
 #define BUILD_DATE "(no date)"
 #endif
@@ -125,7 +125,7 @@ static void page_home(sb_t *b, const char *host) {
   if (!g_env.procs_ok) out(b, "<p class=\"bad\">The list of processes could not be read; only ports were checked.</p>");
   tool_card(b, &g_env.elfldr, NULL); tool_card(b, &g_env.sm, host);
   for (int i = 0; i < g_env.nweb; i++) tool_card(b, &g_env.web[i], host);
-  if (!g_env.nweb) out(b, "<div class=\"card\"><b>Web explorer</b>: <span class=\"mid\">none running</span><p class=\"dim\">Not needed: files can be chosen on this page. Looked for PS5 Web File Manager, PS5 File Explorer and websrv.</p></div>");
+  if (!g_env.nweb) out(b, "<div class=\"card\"><b>Web explorer</b>: <span class=\"mid\">none running</span><p class=\"dim\">Not needed: files are chosen on this page. Looked for PS5 Web File Manager, PS5 File Explorer and websrv.%s</p></div>", g_env.fw >= 0x14000000 ? " websrv 0.35 and older does not start on firmware 14.xx." : "");
   if (g_env.others[0]) { out(b, "<p class=\"dim\">Payloads seen: "); esc(b, g_env.others); out(b, "</p>"); }
   out(b, "<p><a class=\"b\" href=\"/status\">Check again</a><a class=\"b\" href=\"/log\">Show launch.log</a></p><form method=\"post\" action=\"/quit\"><button class=\"b\">Stop this program</button></form></body></html>");
 }
@@ -272,7 +272,7 @@ static void page_check(sb_t *b, const char *path) {
   up_link(b, path); out(b, "</p>"); path_form(b); out(b, "</body></html>");
 }
 
-/* the same as text: for websrv's window, the sender, and scripts */
+/* the same as text, for a script on the PC */
 static void text_check(sb_t *b, const char *path) {
   static result_t r; static char adv[2400];
   int e = check(path, &r, adv, sizeof adv), fit;
@@ -420,26 +420,6 @@ static void my_address(char *b, size_t cap) { /* a UDP "connect" sends nothing; 
   sock_close(s);
 }
 
-static void print_check(const char *path) {
-  static result_t r; char m[700]; sb_t b = {0}; text_check(&b, path);
-  if (b.p) { fputs("\n", stdout); fputs(b.p, stdout); fflush(stdout); }
-  if (!detect_path(path, &r)) { snprintf(m, sizeof m, "%s\n%s", path_base(path), r.name); plat_notify(m); }
-  drop(&b);
-}
-
-/* a second start with a file: the one already running answers, so there is one log. 1 = done */
-static int ask_older(const char *arg) {
-  static char t[16384], m[256]; sb_t u = {0}; result_t r; int st, ok = 0;
-  out(&u, "/check.txt?p="); url(&u, arg);
-  step("asking the copy that already runs");
-  if (u.p && !u.full && http_local_t(25000, PORT, u.p, NULL, t, sizeof t, &st) > 0 && st == 200) {
-    printf("%s\nThe page: http://127.0.0.1:%d\n", t, PORT); ok = 1;
-    if (!detect_path(arg, &r)) { snprintf(m, sizeof m, "%.100s\n%s", path_base(arg), r.name); plat_notify(m); }
-  }
-  drop(&u);
-  return ok;
-}
-
 static sock_t open_port(int port, int tries) {
   struct sockaddr_in a; int on = 1, ok = 0; sock_t s = socket(AF_INET, SOCK_STREAM, 0);
   if (s == BAD_SOCK) return s;
@@ -529,7 +509,7 @@ static int stop_copies(void) {
 }
 
 /* everything between life_start() and life_end(): any `return` here ends the program the normal way */
-static int run(const char *arg, const char **why, const char **screen) {
+static int run(const char **why, const char **screen) {
   static char m[256]; char ip[64], fw[24]; copy_t c;
   plat_name_self(NAME_ASK);
   my_address(ip, sizeof ip);
@@ -537,7 +517,6 @@ static int run(const char *arg, const char **why, const char **screen) {
   find_copies(&c);
   if (c.asking) { *why = "another start is already waiting for your answer"; *screen = "PS5 File Type: another start is already waiting for your answer"; return 0; }
   if (c.answers || c.n) {
-    if (arg[0] && c.answers && !newer(VERSION, c.version) && ask_older(arg)) { *why = "the copy that already runs has answered"; return 0; }
     if (!may_replace(&c, ip, why)) { *screen = "PS5 File Type: the running copy stays"; return 0; }
     if (!stop_copies()) { *why = "the running copy could not be ended"; *screen = "PS5 File Type: the running copy could not be ended.\nSee launch.log"; return 1; }
   } else log_line("no other copy is running");
@@ -545,7 +524,6 @@ static int run(const char *arg, const char **why, const char **screen) {
   plat_name_self(NAME);
   log_line("LOADED: an ELF loader started this program on firmware %s", fw_text(plat_fw(), fw, sizeof fw));
   env_fresh(1);
-  if (arg[0]) print_check(arg);
 
   step("opening the page's port");
   sock_t s = open_port(PORT, 12);
@@ -555,7 +533,7 @@ static int run(const char *arg, const char **why, const char **screen) {
   }
   log_line("READY open http://%s:%d (or http://127.0.0.1:%d in the PS5's browser)", ip, PORT, PORT);
   snprintf(m, sizeof m, "PS5 File Type %s is ready\nOpen http://%s:%d in the browser", VERSION, ip, PORT);
-  if (!arg[0]) plat_notify(m);
+  plat_notify(m);
   g_echo = 0;
   step("waiting for the browser");
   long long used = plat_ms(), idle = plat_tune("FT_IDLE", IDLE_S) * 1000LL; int fails = 0, code = 0;
@@ -574,12 +552,10 @@ static int run(const char *arg, const char **why, const char **screen) {
   return code;
 }
 
-int main(int argc, char **argv) {
-  static char arg[PATHMAX]; const char *why = "done", *screen = NULL;
+int main(void) {
+  const char *why = "done", *screen = NULL;
   setvbuf(stdout, NULL, _IONBF, 0);
   life_start("PS5 File Type " VERSION ", built " BUILD_DATE);
-  /* a file chosen in websrv arrives as the first argument */
-  if (argc > 1 && argv[1] && strlen(argv[1]) < sizeof arg) snprintf(arg, sizeof arg, "%s", argv[1]);
-  int code = run(arg, &why, &screen);
+  int code = run(&why, &screen);
   return life_end(code, why, screen);
 }

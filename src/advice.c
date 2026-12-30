@@ -46,7 +46,7 @@ void advise(const char *path, const result_t *r, const env_t *e, char *out, size
   case K_SELF_LIB: S("A library that a game loads: keep it in the game's folder (often sce_module or fakelib). It cannot be opened or installed alone.\n"); break;
   case K_SELF_OTHER: S("A signed or encrypted system file. No homebrew tool opens it directly.\n"); break;
   case K_ELF_PAYLOAD:
-    S("Run with: elfldr. Send the file to port 9021 of the PS5 (UniversalPayloadSender on a PC), or start it in websrv, the PS5 Web File Manager or pldmgr.\nOnly if its release page lists firmware %s.\n", fw_text(e->fw, fw, sizeof fw));
+    S("Run with: elfldr. Send the file to port 9021 of the PS5 (UniversalPayloadSender on a PC), or start it in the PS5 Web File Manager or Payload Manager.\nOnly if its release page lists firmware %s.\n", fw_text(e->fw, fw, sizeof fw));
     if (!e->elfldr.pid) S("elfldr was not found running now.\n");
     break;
   case K_ELF_OTHER: S("Not a payload that elfldr can start as it is. A decrypted eboot or library has to be made into an fSELF (the app dumper's FSELF setting does it).\n"); break;
@@ -67,14 +67,14 @@ void advise(const char *path, const result_t *r, const env_t *e, char *out, size
   case K_SFO: S("Read it on a PC with a param.sfo viewer. It belongs in a PS4 app's sce_sys folder.\n"); break;
   case K_GP5: case K_GP4: S("A project for making a package on a PC: open it with the %s package builder. The console does not use it.\n", r->kind == K_GP5 ? "PS5" : "PS4"); break;
   case K_JS:
-    S(!strcmp(base, "homebrew.js") ? "A start script for websrv: put its folder in /data/homebrew/ and open http://<PS5 address>:8080.\n" : "Read it with a text editor. It is a part of a web page or of an exploit host, and does nothing alone.\n"); break;
+    S(!strcmp(base, "homebrew.js") ? "A start script for websrv: its folder goes into /data/homebrew/, then open http://<PS5 address>:8080.\nwebsrv 0.35 and older does not start on firmware 14.xx.\n" : "Read it with a text editor. It is a part of a web page or of an exploit host, and does nothing alone.\n"); break;
   case K_LUA: case K_LUAC: S("Runs only inside a program that reads Lua, such as a game with a Lua jailbreak loader (remote_lua_loader) or an emulator. %s\n", r->kind == K_LUA ? "Read it with a text editor." : "Compiled: a text editor cannot show it."); break;
   case K_AUTOLOAD: S("The list an autoloader follows. It has to lie next to the .elf files it names (folder ps5_autoloader on USB or in /data).\n"); break;
   case K_HTML: case K_XML: case K_JSON: case K_TEXT: case K_SCRIPT: S("Read it with a text editor or browser.\n"); break;
   case K_AT9: S("Game sound. On a PC: foobar2000 or VLC with an ATRAC9 (vgmstream) add-on; for homebrew, snd0.at9 in sce_sys is the home-screen music.\n"); break;
   case K_DDS: S("A texture. On a PC: GIMP, Paint.NET or XnView. The console uses it as an app's sce_sys picture.\n"); break;
   case K_PNG: case K_JPG: case K_GIF: case K_BMP: case K_WEBP: S("A picture: any viewer, also the PS5 browser.\n"); break;
-  case K_WAV: case K_OGG: case K_MP3: case K_MP4: case K_MKV: case K_RIFF: S("Sound or video: VLC on a PC, or ffplay for the PS5 (websrv).\n"); break;
+  case K_WAV: case K_OGG: case K_MP3: case K_MP4: case K_MKV: case K_RIFF: S("Sound or video: VLC on a PC.\n"); break;
   case K_TROPHY4: case K_NPBIND: case K_UCP_NAME: S("A part of a game's sce_sys folder. Leave it there; nothing has to open it.\n"); break;
   case K_FONT: S("A font used by an app; nothing to install.\n"); break;
   case K_DUMPDONE: S("Nothing to open. It only marks that the file or folder of the same name was finished.\n"); break;

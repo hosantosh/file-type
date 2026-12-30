@@ -9,6 +9,7 @@ if len(sys.argv) < 3:
     bad = sum(p.returncode != 0 for p in ps); print(f'life test: {bad} of 4 groups wrong, {time.time() - t:.0f} s'); sys.exit(bad != 0)
 G = int(sys.argv[2]); PORT = 9797 + 2 * G; W = f'{X}/g{G}'; os.makedirs(W, exist_ok=True); LOG = W + '/lifelog'; U = f'http://127.0.0.1:{PORT}'
 
+V = re.search(r'define VERSION "([^"]+)', open(os.path.dirname(os.path.abspath(__file__)) + '/../src/main.c', encoding='utf-8').read())[1]
 ALL = []
 atexit.register(lambda: [p.kill() for p in ALL if p.poll() is None])   # leave nothing behind, also when a test breaks
 def ok(name, good, more=''):
@@ -109,7 +110,7 @@ if G == 0:
         try: return urllib.request.urlopen(A + p, data=b'', timeout=10).status
         except urllib.error.HTTPError as e: return e.code
         except OSError: return 0
-    o, n, m = ask(1, '', 0); pg = urllib.request.urlopen(A, timeout=5).read().decode(); ok('asks, on its page too', m and 'version 1.2' in m[1] and 'same version' in pg and 'Already running' in pg and '[notification] PS5 File Type is already running' in out())
+    o, n, m = ask(1, '', 0); pg = urllib.request.urlopen(A, timeout=5).read().decode(); ok('asks, on its page too', m and f'version {V}' in m[1] and 'same version' in pg and 'Already running' in pg and '[notification] PS5 File Type is already running' in out())
     ok('a wrong key is refused', post('/yes?k=1') == 403 and post('/yes') == 403 and o.poll() is None)
     x = again(wait=False, FT_PROCS=f'filetype.elf:{o.pid},filetype-new.elf:{n.pid}'); ok('a third start ends at once', x.wait(10) == 0 and 'another start is already waiting' in log())
     r = post('/yes?k=' + m[2]); c = o.wait(15); t = time.time()
@@ -118,7 +119,7 @@ if G == 0:
     ok('and in that order', log().index('END stopped from the page') < log().index('STOPPED') < log().rindex(' READY ')); get('/quit', b''); ended(n, 'then stop', 0)
     o, n, m = ask(-1, '', 0); r = post('/no?k=' + m[2]); c = n.wait(10); ok('no: the old one stays', r == 200 and c == 0 and get('/ping')[0] == 200 and o.poll() is None and os.path.exists(LOG + '/running') and 'as you chose' in log()); get('/quit', b''); ended(o, 'then stop', 0)
     o, n, m = ask(0, '', 0, FT_ASK='2'); c = n.wait(12); ok('no answer: the old one stays', c == 0 and 'no answer' in log() and get('/ping')[0] == 200)
-    x = again(args=[S + '/a.png'], wait=False); c = x.wait(15); ok('a start with a file: answered, no question', c == 0 and 'Real type: ' in out() and 'ASK ' not in out() and get('/ping')[0] == 200); get('/quit', b''); ended(o, 'then stop', 0)
+    s1, b1 = get('/'); ok('needs no web explorer, and says so', 'files are chosen on this page' in b1 and 'websrv 0.35 and older does not start' in b1); s1, b1 = get('/check.txt' + q(S + '/a.png')); ok('answer as text', 'Real type: ' in b1); get('/quit', b''); ended(o, 'then stop', 0)
     # a stuck copy is found by its process and ended by force, after a yes
     o = start(FT_HANG='99'); h = W + '/hang'; import threading; threading.Thread(target=lambda: get('/check' + q(h + '/HOOK-hang.bin'), t=20), daemon=True).start(); time.sleep(.5)
     n = again(wait=False, FT_PROCS=f'filetype.elf:{o.pid}', FT_SOFT='1', FT_HARD='3'); t = time.time(); m = None
@@ -131,7 +132,7 @@ if G == 0:
     if old:
         shutil.copy(old, X + '/old_pc.exe'); o = start('old_pc.exe'); n = again(wait=False, FT_PROCS=f'filetype.elf:{o.pid}'); t = time.time(); m = None
         while not m and time.time() - t < 15: m = re.search(r'ASK (.*?) \| answer at \S+ \| key (\w+)', out()); time.sleep(.05)
-        r = post('/yes?k=' + m[2]); c = o.wait(15); time.sleep(1.5); ok('version 1.1 is replaced by 1.2', 'version 1.1' in m[1] and 'newer' in m[1] and c == 0 and get('/ping')[1] == 'filetype 1.2'); get('/quit', b''); ended(n, 'then stop', 0)
+        r = post('/yes?k=' + m[2]); c = o.wait(15); time.sleep(1.5); ok('an earlier version is replaced', 'version 1.' in m[1] and 'newer' in m[1] and c == 0 and get('/ping')[1] == 'filetype ' + V); get('/quit', b''); ended(n, 'then stop', 0)
     # the start test
     p = start('selftest_pc.exe', wait=False); ended(p, 'start test program', 0, 'TEST RESULT: ALL OK', 'all 8 checks passed')
 # again and again
