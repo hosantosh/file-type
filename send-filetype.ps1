@@ -1,0 +1,39 @@
+# Sends filetype.elf to elfldr on the PS5 and keeps what happens in launch-pc.log.
+# That file is the only trace if the console cannot load the ELF at all.
+#   powershell -ExecutionPolicy Bypass -File send-filetype.ps1 192.168.1.50
+param([Parameter(Mandatory)][string]$Ps5, [int]$Port = 9021, [int]$PagePort = 9797, [int]$Listen = 12)
+$elf = Join-Path $PSScriptRoot 'FileType\filetype.elf'
+$log = Join-Path $PSScriptRoot 'launch-pc.log'
+function Say($t) { $l = '{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $t; Write-Host $l; Add-Content -LiteralPath $log -Value $l -Encoding UTF8 }
+function Connect($port, $ms) {
+    $c = New-Object Net.Sockets.TcpClient
+    $w = $c.BeginConnect($Ps5, $port, $null, $null)
+    if (-not $w.AsyncWaitHandle.WaitOne($ms)) { $c.Close(); throw 'no answer (console off, asleep, wrong address, or blocked)' }
+    try { $c.EndConnect($w) } catch { $c.Close(); throw 'refused (nothing listens on this port)' }
+    $c
+}
+Say "==== sending $elf to ${Ps5}:$Port"
+if (-not (Test-Path -LiteralPath $elf)) { Say 'ERROR filetype.elf was not found.'; exit 1 }
+$bytes = [IO.File]::ReadAllBytes($elf)
+Say ("size {0} bytes, SHA-256 {1}" -f $bytes.Length, (Get-FileHash -LiteralPath $elf).Hash)
+try { $c = Connect $Port 5000 } catch { Say "ERROR elfldr on port ${Port}: $($_.Exception.Message). Start elfldr again from the jailbreak."; exit 2 }
+Say 'elfldr accepted the connection'
+$out = New-Object Text.StringBuilder
+try {
+    $s = $c.GetStream(); $s.Write($bytes, 0, $bytes.Length); $s.Flush(); $c.Client.Shutdown('Send')
+    Say 'all bytes sent; the program says:'
+    $buf = New-Object byte[] 8192; $end = (Get-Date).AddSeconds($Listen); $s.ReadTimeout = 1000
+    while ((Get-Date) -lt $end) {
+        try { $n = $s.Read($buf, 0, $buf.Length) } catch [IO.IOException] { if ($c.Connected) { continue } else { break } }
+        if ($n -le 0) { break }
+        [void]$out.Append([Text.Encoding]::UTF8.GetString($buf, 0, $n))
+        if ($out.ToString().Contains('  READY ')) { break }
+    }
+} catch { Say "ERROR while sending: $($_.Exception.Message)" } finally { $c.Close() }
+$out.ToString() -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Say "  PS5> $_" }
+try { (Connect $PagePort 3000).Close(); Say "OK the page is up: http://${Ps5}:$PagePort"; exit 0 }
+catch {
+    if ($out.Length) { Say 'ERROR it started, but its page does not answer. The last PS5> line above shows how far it came.' }
+    else { Say 'ERROR it did not start: elfldr took the file, but the program said nothing. Usual causes: a console crash, or a firmware this build does not know.' }
+    exit 3
+}
