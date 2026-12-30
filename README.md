@@ -27,8 +27,7 @@ unpack, decrypt or install files.
 | **To send it** | `send-filetype.ps1` (Windows PowerShell), any payload sender, or [Payload Manager](https://github.com/itsPLK/ps5-payload-manager) on the console |
 | **Ports it uses** | 9797 for its page; 9798 only while it asks whether to replace a running copy |
 
-**kstuff and ShadowMount+** are not needed to run File Type. All tests on the console had both loaded, so running without them is untested.
-You need them for what it recommends, for example to mount a game image or to start a fake-signed program. **nexHEN and etaHEN** were not tested.
+Nothing else has to be loaded.
 
 None of these programs is included here. Please get them from their own pages.
 
@@ -44,6 +43,7 @@ replacing 1.1; 1.3 start test, page, file, folder check and stop. 1.4: start tes
 by a separate program with the same code (8 seconds; firmware 14.20 needs the way through all apps), and it opens the page. 1.5 replaced 1.4 and runs;
 its icon button was not pressed there yet. 1.6 replaced 1.5, runs, and its layout was looked at on
 the TV; the page's self-reload was only tested on a PC. Not yet tried on a console: the crash report and the hang watchdog ending the program.
+kstuff and ShadowMount+ happened to be loaded during these tests; File Type does not use them, but it has not been run without them yet.
 
 ## Use
 
