@@ -1,4 +1,6 @@
-/* PS5 File Type - the console side. GPLv3 or later. */
+/* PS5 File Type - the console side. GPLv3 or later.
+   plat_procs() and notify_request_t are adapted from elfldr (elfldr.c, notify.c), https://github.com/ps5-payload-dev/elfldr:
+   Copyright (C) 2024 John Törnblom, GNU General Public License, version 3 or later. Changed for this program, Dec 2026. */
 #include "plat.h"
 #include "life.h"
 #include "log.h"

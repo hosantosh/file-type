@@ -1,7 +1,10 @@
 /* PS5 File Type - the icon in the PS5's Media bar. Only when the button on the page is pressed.
    The icon opens http://127.0.0.1:9797/, the page of filetype.elf; it cannot start filetype.elf.
    It writes two files, /user/app/FTYP09797/sce_sys/param.json and icon0.png, and asks the console's own
-   installer to show them. If that fails, both files are taken away again. GPLv3 or later. */
+   installer to show them. If that fails, both files are taken away again. GPLv3 or later.
+   The way to install the icon is adapted from Payload Manager (app_installer.c), https://github.com/itsPLK/ps5-payload-manager,
+   GPLv3, whose own notice says: "Based on the original implementation in ftpsrv by John Törnblom."
+   (https://github.com/ps5-payload-dev/ftpsrv, GPLv3 or later). Changed for this program, Dec 2026. */
 #include "icon.h"
 #include "life.h"
 #include "log.h"

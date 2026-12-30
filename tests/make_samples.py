@@ -1,3 +1,4 @@
+# PS5 File Type. GPLv3 or later.
 """Makes small sample files, one per format, each with the text the detector has to answer. Usage: make_samples.py <folder>"""
 import gzip, io, lzma, bz2, os, struct, sys, tarfile, zipfile, random, zlib
 d = sys.argv[1]; os.makedirs(d, exist_ok=True); want = []

@@ -1,3 +1,4 @@
+/* PS5 File Type. GPLv3 or later. */
 /* ShadowMount+ version rules */
 #include "../src/env.h"
 #include <stdio.h>

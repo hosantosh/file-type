@@ -1,3 +1,4 @@
+/* PS5 File Type. GPLv3 or later. */
 #pragma once
 extern char g_logpath[256];
 extern char g_step[160];                      /* what is being done now; a crash report names it */

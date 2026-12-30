@@ -1,3 +1,4 @@
+/* PS5 File Type. GPLv3 or later. */
 /* test_detect <folder of make_samples.py> [rounds]: checks each sample, then damages headers at random and looks for crashes. */
 #include "../src/detect.h"
 #include <stdio.h>

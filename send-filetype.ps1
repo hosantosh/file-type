@@ -1,3 +1,4 @@
+# PS5 File Type. GPLv3 or later.
 # Sends filetype.elf to elfldr on the PS5 and keeps what happens in launch-pc.log.
 # That file is the only trace if the console cannot load the ELF at all.
 #   powershell -ExecutionPolicy Bypass -File send-filetype.ps1 192.168.1.50 -Test     first: the small start test

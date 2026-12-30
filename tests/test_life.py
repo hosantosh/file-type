@@ -1,3 +1,4 @@
+# PS5 File Type. GPLv3 or later.
 """test_life.py <folder with filetype_pc.exe, selftest_pc.exe and samples>
 Forces every kind of failure on the PC build and checks that the program ends cleanly, says why, and gives everything back.
 Four groups run side by side, each on its own port and in its own folder."""

@@ -1,3 +1,4 @@
+/* PS5 File Type. GPLv3 or later. */
 /* PC test build only. FT_PROCS="elfldr.elf:50,websrv.elf:60" and FT_FW=14200000 stand in for the console. */
 #include "life.h"
 #include "plat.h"

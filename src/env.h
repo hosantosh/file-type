@@ -1,3 +1,4 @@
+/* PS5 File Type. GPLv3 or later. */
 #pragma once
 #include "detect.h"
 #include "plat.h"

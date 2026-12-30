@@ -1,6 +1,6 @@
 /* PS5 File Type - finds a file's real type from its header. GPLv3 or later.
    Layouts: ShadowMountPlus README, MkPFS (PFS / PFSC), ps5-web-file-manager pkg_info.c (packages),
-   FreeBSD ffs/fs.h (UFS2), exFAT specification, psdevwiki (SELF, SLB2). */
+   FreeBSD ffs/fs.h (UFS2), exFAT specification, psdevwiki (SELF, SLB2). Links: README.md, Credits. */
 #include "detect.h"
 #include "res.h"
 #include <ctype.h>

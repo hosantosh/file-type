@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# PS5 File Type. GPLv3 or later.
 # Builds filetype.elf and filetype-test.elf, and runs the tests on this PC (Git Bash).
 #   ./build.sh <zig.exe> <ps5-payload-sdk folder>     zig 0.17.1, SDK v0.50 (see README.md)
 # KEEP=<folder> keeps the PC test programs there.

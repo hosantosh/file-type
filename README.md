@@ -18,6 +18,20 @@ archive? PS5 File Type looks inside the file instead of trusting its name.
 It is made for personal use with your own files and has been run on one console, with firmware 14.20. It does not jailbreak anything, and it does not
 unpack, decrypt or install files.
 
+## What you need
+
+| | |
+|---|---|
+| **Console** | A jailbroken PS5. **Tested firmware: 14.20 only.** Other versions may work, but nobody has tried |
+| **ELF loader (required)** | [elfldr](https://github.com/ps5-payload-dev/elfldr) listening on **port 9021**; v0.28 or newer for firmware 14.xx. Another loader has to give the program the same kernel access as elfldr; none was tested |
+| **To send it** | `send-filetype.ps1` (Windows PowerShell), any payload sender, or [Payload Manager](https://github.com/itsPLK/ps5-payload-manager) on the console |
+| **Ports it uses** | 9797 for its page; 9798 only while it asks whether to replace a running copy |
+
+**kstuff and ShadowMount+** are not needed to run File Type. All tests on the console had both loaded, so running without them is untested.
+You need them for what it recommends, for example to mount a game image or to start a fake-signed program. **nexHEN and etaHEN** were not tested.
+
+None of these programs is included here. Please get them from their own pages.
+
 ## Details
 
 `filetype.elf` for a jailbroken PS5 (made for firmware 14.20). It reads a file's header, says what the file really is,
@@ -114,6 +128,24 @@ Send the log along when asking for a fix. It holds file names and the console's 
 `./build.sh <zig.exe> <ps5-payload-sdk folder>` in Git Bash, with zig 0.17.1 (ziglang.org) and ps5-payload-sdk v0.50
 (github.com/ps5-payload-dev/sdk). The icon's source is `icon/icon0.svg`. The build also runs the tests, among them `tests/test_life.py`, which forces crashes, hangs, lack of memory, a full drive and slow connections. A new file type goes into `identify()` in `src/detect.c`, its advice into
 `src/advice.c`, a sample into `tests/make_samples.py`. Licence: GPLv3 or later, as the SDK.
+
+## Credits
+
+- [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) and [elfldr](https://github.com/ps5-payload-dev/elfldr) by John Törnblom: the SDK this is
+  built with, and the loader that starts it. The process list, its offsets and the message format come from elfldr.
+- [Payload Manager](https://github.com/itsPLK/ps5-payload-manager) by itsPLK, after [ftpsrv](https://github.com/ps5-payload-dev/ftpsrv) by John Törnblom:
+  how to install an icon in the Media bar.
+- [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus) by drakmor: game image formats, its version API, and registering apps from firmware 12 on.
+- [MkPFS](https://github.com/PSBrew/MkPFS) by PSBrew: the PFS, FFPFS and FFPFSC layouts.
+- [PS5 Web File Manager](https://github.com/owendswang/ps5-web-file-manager) by owendswang: the package (PKG) header, and the settings of a web icon.
+- [PS5 Developer wiki](https://www.psdevwiki.com/ps5/): SELF and SLB2 headers. [FreeBSD](https://www.freebsd.org): UFS2 layout.
+  [Microsoft](https://learn.microsoft.com/windows/win32/fileio/exfat-specification): the exFAT specification.
+- [zig](https://ziglang.org): the compiler.
+
+Licence texts and notices: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). PlayStation and PS5 are trademarks of Sony Interactive Entertainment;
+this project has no connection with Sony.
+
+## Licence
 
 Copyright (C) 2026 hosantosh. Free software under the GNU General Public License, version 3 or later; see [LICENSE](LICENSE). It comes without any warranty.
 
