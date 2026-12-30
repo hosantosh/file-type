@@ -1,0 +1,28 @@
+# Makes a GitHub release for every releases/vX.Y.md whose tag has none yet. The ELFs are taken from the tagged commit.
+# A new version: commit it, tag it vX.Y, push the tag, then push releases/vX.Y.md.
+name: Releases
+on:
+  push:
+    branches: [main]
+    paths: ['releases/**', '.github/workflows/release.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: |
+          set -euo pipefail
+          for notes in $(ls releases/v*.md | sort -V); do
+            v=$(basename "$notes" .md)
+            if gh release view "$v" >/dev/null 2>&1; then echo "$v is there already"; continue; fi
+            d=$(mktemp -d)
+            for f in $(git ls-tree --name-only "$v" | grep '\.elf$'); do git show "$v:$f" > "$d/$f"; done
+            (cd "$d" && sha256sum *.elf > SHA256SUMS.txt && cat SHA256SUMS.txt)
+            gh release create "$v" --verify-tag --title "PS5 File Type ${v#v}" --notes-file "$notes" "$d"/*
+          done

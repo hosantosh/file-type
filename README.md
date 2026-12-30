@@ -13,6 +13,8 @@ archive? PS5 File Type looks inside the file instead of trusting its name.
 - **Icon in the Media bar,** added with one button.
 - **One file, about 4 MB of memory,** needs only elfldr. Only one copy runs, and a watchdog ends it if it gets stuck.
 
+**Download:** `filetype.elf` from the [latest release](https://github.com/hosantosh/file-type/releases/latest).
+
 It is made for personal use with your own files and has been run on one console, with firmware 14.20. It does not jailbreak anything, and it does not
 unpack, decrypt or install files.
 
