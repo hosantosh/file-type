@@ -58,5 +58,6 @@ details{color:var(--dim);font-size:.9rem;margin-top:1rem}summary{cursor:pointer;
 main.in{animation:in .2s ease-out}
 @keyframes run{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 @keyframes in{from{opacity:0;transform:translateY(.45rem)}to{opacity:1;transform:none}}
-@media(max-width:640px){.wrap{padding:0 .9rem}.logo span,.stop span{display:none}.nav{padding:0 .85rem}.hero{align-items:flex-start}.hero .ic{width:3.4rem;height:3.4rem;font-size:1.2rem}.hero .big{font-size:1.3rem}.row{padding:.5rem .85rem;gap:.8rem}.row .go{display:none}h1{font-size:1.5rem}}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:.85rem;font-weight:500;color:var(--dim);padding:.75rem 1.2rem .3rem}td{padding:.7rem 1.2rem;border-top:1px solid var(--line);vertical-align:middle}td .chip{margin:0;white-space:nowrap}td a{color:var(--ac);overflow-wrap:anywhere}td a:hover,td a:focus-visible{text-decoration:underline}
+@media(max-width:640px){thead{display:none}tr{display:block;padding:.7rem 0;border-top:1px solid var(--line)}tr:first-child{border-top:0}td{display:block;border:0;padding:.2rem 1.1rem}.wrap{padding:0 .9rem}.logo span,.stop span{display:none}.nav{padding:0 .85rem}.hero{align-items:flex-start}.hero .ic{width:3.4rem;height:3.4rem;font-size:1.2rem}.hero .big{font-size:1.3rem}.row{padding:.5rem .85rem;gap:.8rem}.row .go{display:none}h1{font-size:1.5rem}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

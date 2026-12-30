@@ -4,6 +4,7 @@
    GPLv3 or later (built with ps5-payload-sdk). */
 #include "detect.h"
 #include "env.h"
+#include "packages.h"
 #include "icon.h"
 #include "life.h"
 #include "log.h"
@@ -21,7 +22,7 @@
 #include <unistd.h>
 
 #ifndef VERSION
-#define VERSION "1.7"
+#define VERSION "1.8"
 #endif
 #ifndef BUILD_DATE
 #define BUILD_DATE "(no date)"
@@ -326,6 +327,17 @@ static void suggest(sb_t *b, const result_t *r) { /* first fitting extension */
   char x[64]; snprintf(x, sizeof x, "%s", r->exts + 1); char *q = strchr(x, '|'); if (q) *q = 0; esc(b, x);
 }
 
+static void package_table(sb_t *b, const char *path, const result_t *r) {
+  package_t p[PACKAGES_MAX]; int n = packages(path, r, p); char fw[24];
+  if (r->kind == K_FOLDER) return;
+  out(b, "<h2>Packages that handle this type</h2>");
+  if (!n) { out(b, "<div class=\"card\">No handler package found.</div>"); return; }
+  out(b, "<div class=\"list\"><table><thead><tr><th>Package</th><th>Runs on</th><th>What it does with this file</th><th>Source</th></tr></thead><tbody>");
+  for (int i = 0; i < n; i++)
+    out(b, "<tr><td><b>%s</b></td><td><span class=\"chip %s\">%s</span></td><td>%s</td><td><a rel=\"noreferrer\" href=\"https://github.com/%s\">github.com/%s</a></td></tr>", p[i].name, !strcmp(p[i].where, "PS5") ? "ok" : "", p[i].where, p[i].does, p[i].repo, p[i].repo);
+  out(b, "</tbody></table></div><p class=\"dim\">Made by others and not tested by File Type. Before you use one on the PS5, check that its page lists firmware %s.</p>", fw_text(g_env.fw, fw, sizeof fw));
+}
+
 static void page_check(sb_t *b, const char *path) {
   static result_t r; static char adv[2400]; char sz[32];
   int e = check(path, &r, adv, sizeof adv);
@@ -344,7 +356,7 @@ static void page_check(sb_t *b, const char *path) {
     if (r.detail[0]) { out(b, "<div class=\"proof\">"); lines(b, "", r.detail); out(b, "</div>"); }
     out(b, "<div class=\"proof\">Proof: "); esc(b, r.evidence); out(b, "</div></div><h2>What to open it with</h2><div class=\"card advice\">");
     char *nl = strchr(adv, '\n'); if (nl) { *nl = 0; lines(b, "first", adv); *nl = '\n'; lines(b, "", nl + 1); } else lines(b, "first", adv);
-    out(b, "</div>");
+    out(b, "</div>"); package_table(b, path, &r);
   }
   out(b, "<h2>Check another file</h2>"); path_form(b); out(b, END_PAGE);
 }
@@ -358,6 +370,9 @@ static void text_check(sb_t *b, const char *path) {
   out(b, "File: %s\nReal type: %s\nName's ending: %s\n", path, r.name, fit == 1 ? "fits" : fit == 0 ? "DOES NOT FIT" : "not judged");
   out(b, "Proof: %s\n", r.evidence); put(b, r.detail, strlen(r.detail)); if (r.warn[0]) out(b, "WARNING: %s", r.warn);
   out(b, "\nWhat to open it with:\n"); put(b, adv, strlen(adv));
+  package_t p[PACKAGES_MAX]; int n = packages(path, &r, p);
+  out(b, "\nPackages that handle this type:\n%s", n ? "" : "No handler package found.\n");
+  for (int i = 0; i < n; i++) out(b, "%s | %s | %s | https://github.com/%s\n", p[i].name, p[i].where, p[i].does, p[i].repo);
 }
 
 static void page_log(sb_t *b) {

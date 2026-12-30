@@ -65,6 +65,8 @@ if G == 0:
     p = start(FT_PROCS='elfldr.elf:88,kstuff.elf:83,nexHEN Daemon:91,etaHEN Critical services:92,etaHEN Utility Daemon:93,shadowmountplus.elf:89'); a, z = parts()
     ok('running programs are under All payload processes', a.count('class="row"') == 1 and 'kstuff' not in a and z.count('class="row"') == 4 and all(x in z for x in ('>kstuff<', '>nexHEN<', '>etaHEN<', '>ShadowMount+', 'process 83', 'process 91', 'process 92', 'kstuff.elf (83)')) and z.count('Version not reported') == 3 and 'CHECK nexHEN: RUNNING' in log()); get('/quit', b''); ended(p, 'clean after that', 0)
     p = start(FT_PROCS='fail'); a, z = parts(); ok('unreadable process list', 'could not be read' in a and 'None seen' in z); get('/quit', b''); ended(p, 'clean after that', 0)
+    p = start(); h, t = get('/check' + q(S + '/a.png'))[1], get('/check.txt' + q(S + '/a.png'))[1]; ok('table of packages, with links', h.count('<tr><td>') == 3 and 'href="https://github.com/owendswang/ps5-web-file-manager"' in h and '| https://github.com/ItsBlurf/BFpilot' in t and 'list firmware' not in h and 'lists firmware 14.20' in h)
+    open(W + '/what.xyz', 'wb').write(bytes(range(1, 200))); h = get('/check' + q(W + '/what.xyz'))[1]; ok('no package known: says so', 'No handler package found.' in h and '<table' not in h); get('/quit', b''); ended(p, 'clean after that', 0)
 # slow and rubbish connections
 if G == 1:
     p = start(); c = socket.create_connection(('127.0.0.1', PORT)); t = time.time()

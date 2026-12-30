@@ -52,8 +52,8 @@ void advise(const char *path, const result_t *r, const env_t *e, char *out, size
   case K_ELF_OTHER: S("Not a payload that elfldr can start as it is. A decrypted eboot or library has to be made into an fSELF (the app dumper's FSELF setting does it).\n"); break;
   case K_ELF_LINUX: case K_EXE: S("For a PC, not for the PS5.\n"); break;
   case K_ZIP: case K_RAR: case K_7Z: case K_TARGZ: case K_TAR: case K_GZ: case K_ZST: case K_XZ: case K_BZ2: case K_LZ4:
-    S("Unpack it first, on a PC: %s.\n", r->kind == K_RAR ? "WinRAR or 7-Zip" : r->kind == K_ZST ? "7-Zip ZS or \"zstd -d\"" : r->kind == K_LZ4 ? "7-Zip ZS or lz4" : "7-Zip");
-    if (r->kind == K_ZIP || r->kind == K_RAR) S("Small ones can be unpacked on the console with the PS5 File Explorer or a similar web file manager.\n");
+    if (r->kind == K_LZ4) S("Unpack it first, on a PC with 7-Zip ZS or lz4.\n"); else
+    S("Unpack it first: on the PS5 with a package below, or on a PC with %s.\n", r->kind == K_RAR ? "WinRAR or 7-Zip" : r->kind == K_ZST ? "7-Zip ZS or \"zstd -d\"" : "7-Zip");
     S("If there are several parts (part1, .001 ...), put all in one folder and open the first.\n");
     inner(r, out, cap);
     if (!(r->inner & 47)) S("Then check the files that come out with this page.\n");

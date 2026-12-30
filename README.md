@@ -1,4 +1,4 @@
-# PS5 File Type 1.7 (31 Dec 2026)
+# PS5 File Type 1.8 (31 Dec 2026)
 
 **Find out what a file on your PS5 really is, and which program opens it.**
 
@@ -9,6 +9,7 @@ archive? PS5 File Type looks inside the file instead of trusting its name.
   sound and scripts, with the proof it found.
 - **Name check:** says when the ending is wrong and which one fits.
 - **What to do with it:** names the tool that opens or installs it, such as ShadowMount+.
+- **Packages for it:** a table of up to three programs that handle this type, on the PS5 or a PC, each with a link to its source.
 - **Its own page** on the PS5, a phone or a PC: choose a folder and a file, or check a whole folder at once.
 - **Icon in the Media bar,** added with one button.
 - **One file, about 4 MB of memory,** needs only elfldr. Only one copy runs, and a watchdog ends it if it gets stuck.
@@ -43,7 +44,7 @@ replacing 1.1; 1.3 start test, page, file, folder check and stop. 1.4: start tes
 by a separate program with the same code (8 seconds; firmware 14.20 needs the way through all apps), and it opens the page. 1.5 replaced 1.4 and runs;
 its icon button was not pressed there yet. 1.6 replaced 1.5, runs, and its layout was looked at on
 the TV; the page's self-reload was only tested on a PC. 1.7 replaced 1.6, runs,
-lists kstuff and ShadowMount+ as running, and its layout was looked at on the TV; nexHEN and etaHEN were only tried on a PC, with made-up processes. Not yet tried on a console: the crash report and the hang watchdog ending the program.
+lists kstuff and ShadowMount+ as running, and its layout was looked at on the TV; nexHEN and etaHEN were only tried on a PC, with made-up processes. 1.8 replaced 1.7 and runs, and its table of packages came up for a picture; the links in it were not opened in the PS5's own browser yet. Not yet tried on a console: the crash report and the hang watchdog ending the program.
 kstuff and ShadowMount+ happened to be loaded during these tests; File Type does not use them, but it has not been run without them yet.
 
 ## Use
@@ -117,6 +118,8 @@ Send the log along when asking for a fix. It holds file names and the console's 
 
 ## Limits
 
+- The table of packages is a fixed list (`src/packages.c`, 31 Dec 2026), made from what each project's own page says. File Type did not try those programs,
+  and does not look for newer ones. They are only linked, not included. If none is known, it says "No handler package found".
 - kstuff, nexHEN and etaHEN are found by their process names; File Type found no way to ask them for a version, so it says "Version not reported".
 - elfldr tells no version number to anyone. Firmware 14.xx needs v0.28 or newer, so a running one is at least that, or patched.
 - `.ucp`: no public description of its header is known, so it is recognised by name only; the first bytes go into the log.
@@ -129,7 +132,7 @@ Send the log along when asking for a fix. It holds file names and the console's 
 
 `./build.sh <zig.exe> <ps5-payload-sdk folder>` in Git Bash, with zig 0.17.1 (ziglang.org) and ps5-payload-sdk v0.50
 (github.com/ps5-payload-dev/sdk). The icon's source is `icon/icon0.svg`. The build also runs the tests, among them `tests/test_life.py`, which forces crashes, hangs, lack of memory, a full drive and slow connections. A new file type goes into `identify()` in `src/detect.c`, its advice into
-`src/advice.c`, a sample into `tests/make_samples.py`. Licence: GPLv3 or later, as the SDK.
+`src/advice.c`, its packages into `src/packages.c`, a sample into `tests/make_samples.py`. Licence: GPLv3 or later, as the SDK.
 
 ## Credits
 

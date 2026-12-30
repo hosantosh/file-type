@@ -9,7 +9,7 @@ ZIG=$1; SDK=$(cygpath -m "$2"); D=$(LC_ALL=C date "+%d %b %Y"); T=$(mktemp -d); 
 CC="-fvisibility-nodllstorageclass=default -fno-stack-protector -fno-plt -femulated-tls -O2 -Wall -Werror"
 pids=()
 bg() { "$@" & pids+=($!); }
-for f in main selftest icon detect inflate env advice log life res plat_ps5; do
+for f in main selftest icon detect inflate env advice packages log life res plat_ps5; do
   bg "$ZIG" clang -target x86_64-sie-ps5 $CC -isysroot "$SDK" -isystem "$SDK/target/include" -DBUILD_DATE="\"$D\"" -c src/$f.c -o "$W/$f.o"
   if [ ${#pids[@]} -ge 4 ]; then wait "${pids[0]}"; pids=("${pids[@]:1}"); fi
 done
@@ -17,12 +17,12 @@ for p in "${pids[@]}"; do wait "$p"; done; pids=()
 link() { local o=$1 x=$2; shift 2
   "$ZIG" ld.lld -m elf_x86_64 -pie "-T$SDK/ldscripts/elf_x86_64.x" --eh-frame-hdr -z max-page-size=0x4000 -mllvm -emulated-tls --strip-all \
   "-L$SDK/target/lib" "$SDK/target/lib/crt1.o" "$@" -lc -lSceLibcInternal -lkernel_web $x --hash-style=gnu -o "$o"; }
-link filetype.elf -ldl $W/{main,icon,detect,inflate,env,advice,log,life,res,plat_ps5}.o
+link filetype.elf -ldl $W/{main,icon,detect,inflate,env,advice,packages,log,life,res,plat_ps5}.o
 link filetype-test.elf "" $W/{selftest,env,log,life,res,plat_ps5}.o
 PC="-target x86_64-windows-gnu -D_FILE_OFFSET_BITS=64 -O0 -Wall -fsanitize=undefined -fno-sanitize-recover=undefined"; S="src/detect.c src/inflate.c src/res.c"; L="src/env.c src/log.c src/life.c src/plat_win.c"
 bg "$ZIG" cc $PC tests/test_detect.c $S -o "$W/t.exe"
-bg "$ZIG" cc $PC tests/test_env.c src/res.c $L -lws2_32 -o "$W/e.exe"
-bg "$ZIG" cc $PC src/main.c src/icon.c src/advice.c $S $L -lws2_32 -o "$W/filetype_pc.exe"
+bg "$ZIG" cc $PC tests/test_env.c src/packages.c $S $L -lws2_32 -o "$W/e.exe"
+bg "$ZIG" cc $PC src/main.c src/icon.c src/advice.c src/packages.c $S $L -lws2_32 -o "$W/filetype_pc.exe"
 bg "$ZIG" cc $PC src/selftest.c src/res.c $L -lws2_32 -o "$W/selftest_pc.exe"
 for p in "${pids[@]}"; do wait "$p"; done
 if [ -n "$KEEP" ]; then mkdir -p "$KEEP"; cp "$T"/*.exe "$KEEP"; fi
