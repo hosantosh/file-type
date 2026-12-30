@@ -35,17 +35,26 @@ None of these programs is included here. Please get them from their own pages.
 ## Details
 
 `filetype.elf` for a jailbroken PS5 (made for firmware 14.20). It reads a file's header, says what the file really is,
-whether its name fits, and what opens or installs it. It also shows whether elfldr is running and, under "All payload processes",
+whether its name fits, what opens or installs it, and which packages handle its type. It also shows whether elfldr is running and, under "All payload processes",
 which of kstuff, nexHEN, etaHEN, ShadowMount+ and the web explorers are. It only reads files. The only things it writes are `launch.log`, `launch.old.log` and a small `running` mark beside them, and the icon for the Media bar
 if you press its button. `filetype.elf` is all you need; nothing else has to be copied to the PS5.
 
-**Ran on a PS5 with firmware 14.20 on 31 Dec 2026:** start test, page, files, folder check and stop (1.1); 1.2 asking, No, Yes and
-replacing 1.1; 1.3 start test, page, file, folder check and stop. 1.4: start test, replacing 1.3, and its page answers. The icon was added on 31 Dec 2026
-by a separate program with the same code (8 seconds; firmware 14.20 needs the way through all apps), and it opens the page. 1.5 replaced 1.4 and runs;
-its icon button was not pressed there yet. 1.6 replaced 1.5, runs, and its layout was looked at on
-the TV; the page's self-reload was only tested on a PC. 1.7 replaced 1.6, runs,
-lists kstuff and ShadowMount+ as running, and its layout was looked at on the TV; nexHEN and etaHEN were only tried on a PC, with made-up processes. 1.8 replaced 1.7 and runs, and its table of packages came up for a picture; the links in it were not opened in the PS5's own browser yet. Not yet tried on a console: the crash report and the hang watchdog ending the program.
-kstuff and ShadowMount+ happened to be loaded during these tests; File Type does not use them, but it has not been run without them yet.
+**Ran on one PS5 with firmware 14.20, on 31 Dec 2026:**
+
+| Version | Tried on the console |
+|---|---|
+| 1.1 | Start test, page, files, folder check, stop |
+| 1.2 | Replacing 1.1: the question, No and Yes |
+| 1.3 | Start test, page, file, folder check, stop |
+| 1.4 | Start test, replacing 1.3, the page answers |
+| Icon | Added by a separate program with the same code (8 seconds; firmware 14.20 needs the way through all apps); it opens the page |
+| 1.5 | Replaced 1.4 and runs |
+| 1.6, 1.7 | Each replaced the one before and runs; the layout was looked at on the TV. 1.7 lists kstuff and ShadowMount+ as running |
+| 1.8 | Replaced 1.7 and runs; the table of packages came up for a picture |
+
+**Not tried on a console yet,** only on a PC: the button that adds the icon, a page that loads a new version by itself, the links to packages in the PS5's own
+browser, showing nexHEN and etaHEN, the crash report, and the watchdog ending a hang. kstuff and ShadowMount+ happened to be loaded during these tests;
+File Type does not use them, but it has not been run without them yet.
 
 ## Use
 
@@ -65,6 +74,41 @@ kstuff, nexHEN, etaHEN, ShadowMount+, PS5 Web File Manager, PS5 File Explorer an
 
 Anyone on your home network can open the page while it runs and see file names. The red "Stop File Type" at the top right of every page ends it.
 Otherwise it waits in the background (about 4 MB, no work) until the console is switched off or jailbroken anew.
+
+## The packages it names
+
+Up to three for each type: programs for the PS5 first, then for a PC. All other types, such as system updates or game libraries, show
+"No handler package found".
+
+| File type | Packages |
+|---|---|
+| FFPKG, exFAT, FFPFSC image | [ShadowMount+](https://github.com/drakmor/ShadowMountPlus), [PS5 PKG Tool](https://github.com/pearlxcore/PS5PKGTool) (PC), [MkPFS](https://github.com/PSBrew/MkPFS) (PC) |
+| FFPFS image | [ShadowMount+](https://github.com/drakmor/ShadowMountPlus), [Onix Hub](https://github.com/abasow/onix-hub), [MkPFS](https://github.com/PSBrew/MkPFS) (PC) |
+| PS5 package (PKG) | [ShadowMount+](https://github.com/drakmor/ShadowMountPlus), [PS5 Web File Manager](https://github.com/owendswang/ps5-web-file-manager), [PS5 Download Manager](https://github.com/jpemendonca/PS5-Download-Manager) |
+| PS4 package (PKG) | [ShadowMount+](https://github.com/drakmor/ShadowMountPlus), [PS5 Web File Manager](https://github.com/owendswang/ps5-web-file-manager), [PS4Mount](https://github.com/gasb07/ps4mount) |
+| App folder | [ShadowMount+](https://github.com/drakmor/ShadowMountPlus), [MkPFS](https://github.com/PSBrew/MkPFS) (PC) |
+| ELF payload | [Payload Manager](https://github.com/itsPLK/ps5-payload-manager), [PS5 Web File Manager](https://github.com/owendswang/ps5-web-file-manager), [elfldr](https://github.com/ps5-payload-dev/elfldr) |
+| 7z, RAR, ZIP, tar, tar.gz | [WFM 7-Zip Helper](https://github.com/owendswang/wfm-7zip-helper), [PS5 Download Manager](https://github.com/jpemendonca/PS5-Download-Manager), [BFpilot](https://github.com/ItsBlurf/BFpilot) |
+| gz, xz, bz2 | [WFM 7-Zip Helper](https://github.com/owendswang/wfm-7zip-helper), [BFpilot](https://github.com/ItsBlurf/BFpilot), [7-Zip](https://github.com/ip7z/7zip) (PC) |
+| zst | [WFM 7-Zip Helper](https://github.com/owendswang/wfm-7zip-helper), [BFpilot](https://github.com/ItsBlurf/BFpilot), [Zstandard](https://github.com/meta/zstd) (PC) |
+| lz4 | [LZ4](https://github.com/lz4/lz4) (PC) |
+| ISO, JAR | [7-Zip](https://github.com/ip7z/7zip) (PC) |
+| Text, JSON, XML, HTML, JS, scripts | [PS5 Web File Manager](https://github.com/owendswang/ps5-web-file-manager), [BFpilot](https://github.com/ItsBlurf/BFpilot) |
+| `homebrew.js` | [websrv](https://github.com/ps5-payload-dev/websrv), [PS5 Web File Manager](https://github.com/owendswang/ps5-web-file-manager), [BFpilot](https://github.com/ItsBlurf/BFpilot) |
+| Lua | [PS5 Web File Manager](https://github.com/owendswang/ps5-web-file-manager), [remote_lua_loader](https://github.com/n0llptr/remote_lua_loader), [BFpilot](https://github.com/ItsBlurf/BFpilot) |
+| `autoload.txt` | [Payload Manager](https://github.com/itsPLK/ps5-payload-manager), [PS5 Web File Manager](https://github.com/owendswang/ps5-web-file-manager), [BFpilot](https://github.com/ItsBlurf/BFpilot) |
+| param.sfo | [PS Multi Tools](https://github.com/SvenGDK/PS-Multi-Tools) (PC), [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) (PC), [sfo](https://github.com/hippie68/sfo) (PC) |
+| GP4 project | [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) (PC) |
+| PNG, JPG | [PS5 Web File Manager](https://github.com/owendswang/ps5-web-file-manager), [BFpilot](https://github.com/ItsBlurf/BFpilot), [GIMP](https://github.com/GNOME/gimp) (PC) |
+| GIF, BMP, WebP | [PS5 Web File Manager](https://github.com/owendswang/ps5-web-file-manager), [GIMP](https://github.com/GNOME/gimp) (PC) |
+| DDS | [GIMP](https://github.com/GNOME/gimp) (PC) |
+| MP4, MKV | [VLC for PS5](https://github.com/ZiZc3/VLC), [PS Play](https://github.com/MounirHero/PS-Play), [VLC](https://github.com/videolan/vlc) (PC) |
+| MP3, OGG, WAV | [VLC for PS5](https://github.com/ZiZc3/VLC), [VLC](https://github.com/videolan/vlc) (PC) |
+| AT9 | [vgmstream](https://github.com/vgmstream/vgmstream) (PC) |
+| SQLite, PDF, Office | [DB Browser for SQLite](https://github.com/sqlitebrowser/sqlitebrowser), [SumatraPDF](https://github.com/sumatrapdfreader/sumatrapdf), [LibreOffice](https://github.com/LibreOffice/core) (PC), one each |
+
+These programs belong to their authors. They are only linked, not included, and File Type did not try them: the table comes from what each project's own
+page said on 31 Dec 2026. Before you use one on the PS5, check that its page lists your firmware.
 
 ## An open page after an update
 
@@ -118,8 +162,7 @@ Send the log along when asking for a fix. It holds file names and the console's 
 
 ## Limits
 
-- The table of packages is a fixed list (`src/packages.c`, 31 Dec 2026), made from what each project's own page says. File Type did not try those programs,
-  and does not look for newer ones. They are only linked, not included. If none is known, it says "No handler package found".
+- The table of packages is a fixed list (`src/packages.c`): a new or moved project needs an update of File Type.
 - kstuff, nexHEN and etaHEN are found by their process names; File Type found no way to ask them for a version, so it says "Version not reported".
 - elfldr tells no version number to anyone. Firmware 14.xx needs v0.28 or newer, so a running one is at least that, or patched.
 - `.ucp`: no public description of its header is known, so it is recognised by name only; the first bytes go into the log.
@@ -154,5 +197,6 @@ this project has no connection with Sony.
 ## Licence
 
 Copyright (C) 2026 hosantosh. Free software under the GNU General Public License, version 3 or later; see [LICENSE](LICENSE). It comes without any warranty.
+This also covers the files that carry no notice of their own: `src/look.css`, `src/look.js`, `src/look.svg` and the files in `icon/`.
 
 Built with assistance from Claude.

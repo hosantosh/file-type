@@ -44,4 +44,4 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ## Not included
 
 No program of another author is in this repository or its releases: not elfldr, kstuff, ShadowMount+, Payload Manager or any other payload.
-Get them from their own pages. The console's own libraries are only named, not copied. The files the tests use are made by `tests/make_samples.py`.
+Get them from their own pages. The packages that File Type names for each file type are only linked; each has its own licence and author. The console's own libraries are only named, not copied. The files the tests use are made by `tests/make_samples.py`.
