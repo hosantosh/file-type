@@ -1,0 +1,4 @@
+launch-pc.log
+*.exe
+*.pdb
+__pycache__/

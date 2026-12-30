@@ -52,6 +52,10 @@ if G == 0:
     ok('waits; port opened again after rest mode', p.poll() is None and r == [200] * 6 and log().count('the network is opened again') >= 2, r); get('/quit', b''); ended(p, 'clean after that', 0)
     p = start(); r = [get(u + q(x))[0] for u in ('/ls', '/scan', '/check', '/open') for x in ('', '/', '//', 'a', 'a/b', 'D:', '/a//b/', '/..', 'x' * 900, '/' + 'y/' * 450)]
     ok('odd paths do no harm', all(r) and p.poll() is None, r); get('/quit', b''); ended(p, 'clean after that', 0)
+    # what an open page needs to notice a new version; its questions stay out of the log
+    p = start(); n = log().count('\n')
+    for i in range(6): urllib.request.urlopen(urllib.request.Request(U + '/ping', headers={'User-Agent': f'browser {i % 2}'})).read()
+    ok('pages name the version; asking for it is not logged', f'data-live="{V}"' in get('/')[1] and get('/ping')[1] == 'filetype ' + V and 'browser ' not in log() and log().count('\n') - n <= 1, log().count('\n') - n); get('/quit', b''); ended(p, 'clean after that', 0)
 # slow and rubbish connections
 if G == 1:
     p = start(); c = socket.create_connection(('127.0.0.1', PORT)); t = time.time()
@@ -111,7 +115,7 @@ if G == 0:
         try: return urllib.request.urlopen(A + p, data=b'', timeout=10).status
         except urllib.error.HTTPError as e: return e.code
         except OSError: return 0
-    o, n, m = ask(1, '', 0); pg = urllib.request.urlopen(A, timeout=5).read().decode(); ok('asks, on its page too', m and f'version {V}' in m[1] and 'same version' in pg and 'Already running' in pg and '[notification] PS5 File Type is already running' in out())
+    o, n, m = ask(1, '', 0); pg = urllib.request.urlopen(A, timeout=5).read().decode(); ok('asks, on its page too', m and f'version {V}' in m[1] and 'same version' in pg and 'Already running' in pg and 'data-live' not in pg and '[notification] PS5 File Type is already running' in out())
     ok('a wrong key is refused', post('/yes?k=1') == 403 and post('/yes') == 403 and o.poll() is None)
     x = again(wait=False, FT_PROCS=f'filetype.elf:{o.pid},filetype-new.elf:{n.pid}'); ok('a third start ends at once', x.wait(10) == 0 and 'another start is already waiting' in log())
     r = post('/yes?k=' + m[2]); c = o.wait(15); t = time.time()
@@ -140,7 +144,7 @@ if G == 0:
 if G == 1:
     A = W + '/app'; T = A + '/FTYP09797'; P = [T + '/sce_sys/param.json', T + '/sce_sys/icon0.png']; I = os.path.dirname(os.path.abspath(__file__)) + '/../icon/'
     def right(): return all(os.path.exists(f) and open(f, 'rb').read() == open(I + os.path.basename(f), 'rb').read() for f in P)
-    BIG, SMALL = 'Add icon to Media bar', 'Add icon again'
+    BIG, SMALL = 'Add icon to Media bar', 'Icon in the Media bar'
     def press(h=None):
         try: r = urllib.request.urlopen(urllib.request.Request(U + '/icon', data=b'', headers=h or {}), timeout=30); return r.status, r.read().decode()
         except urllib.error.HTTPError as e: return e.code, ''
@@ -160,7 +164,7 @@ if G == 1:
     icon('"was already there"', 1, 'answered 0x80990002', 'OK, added', files=True, FT_INSTALL='-2137456638'); shutil.rmtree(T)
     p = start(FT_APPROOT=A); b = get('/')[1]; ok('icon: the button is there, and nothing happens without it', BIG in b and not os.path.exists(T) and 'LIB ' not in log())
     H = f'127.0.0.1:{PORT}'; ok('icon: other web sites are refused', [press({'Origin': o})[0] for o in ('http://evil.example', 'null', 'http://127.0.0.1:1')] == [403] * 3 and get('/icon')[0] == 404 and not os.path.exists(T))
-    s, b = press({'Origin': 'http://' + H}); b2 = get('/')[1]; ok('icon: new, from the page itself', s == 200 and 'The icon is added' in b and right() and BIG not in b2 and SMALL in b2 and 'NEW ' in log() and f'installer called for FTYP09797 in {A}/' in log())
+    s, b = press({'Origin': 'http://' + H}); b2 = get('/')[1]; ok('icon: new, from the page itself', s == 200 and 'The icon is added' in b and right() and BIG not in b2 and SMALL not in b2 and 'NEW ' in log() and f'installer called for FTYP09797 in {A}/' in log())
     s, b = press(); ok('icon: again, in the same run', s == 200 and 'AGAIN' in log() and right() and log().count('LIB ') == 3)
     shutil.rmtree(T); ok('icon: deleted, so the button is back', BIG in get('/')[1]); get('/quit', b''); ended(p, '  clean after that', 0)
     os.makedirs(T + '/sce_sys'); open(P[1], 'wb').write(b'old'); icon('an older icon', 1, 'UPDATE', files=True)

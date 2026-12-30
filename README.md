@@ -1,4 +1,4 @@
-# PS5 File Type 1.5 (31 Dec 2026)
+# PS5 File Type 1.6 (31 Dec 2026)
 
 `filetype.elf` for a jailbroken PS5 (made for firmware 14.20). It reads a file's header, says what the file really is,
 whether its name fits, and what opens or installs it. It also shows whether elfldr, ShadowMount+ and a web explorer are
@@ -7,8 +7,9 @@ if you press its button. `filetype.elf` is all you need; nothing else has to be 
 
 **Ran on a PS5 with firmware 14.20 on 31 Dec 2026:** start test, page, files, folder check and stop (1.1); 1.2 asking, No, Yes and
 replacing 1.1; 1.3 start test, page, file, folder check and stop. 1.4: start test, replacing 1.3, and its page answers. The icon was added on 31 Dec 2026
-by a separate program with the same code (8 seconds; firmware 14.20 needs the way through all apps), and it opens the page. **1.5, with the icon
-button, has only been tested on a PC so far.** Not yet tried on a console: the crash report and the hang watchdog ending the program.
+by a separate program with the same code (8 seconds; firmware 14.20 needs the way through all apps), and it opens the page. 1.5 replaced 1.4 and runs;
+its icon button was not pressed there yet. 1.6 replaced 1.5, runs, and its layout was looked at on
+the TV; the page's self-reload was only tested on a PC. Not yet tried on a console: the crash report and the hang watchdog ending the program.
 
 ## Use
 
@@ -26,13 +27,19 @@ button, has only been tested on a PC so far.** Not yet tried on a console: the c
 **It needs nothing but elfldr**, which loads it. Files are chosen on its own page; no web explorer is needed. It only shows whether
 ShadowMount+, PS5 Web File Manager, PS5 File Explorer or websrv run. websrv 0.35 and older does not start on firmware 14.xx (its issue #60).
 
-Anyone on your home network can open the page while it runs and see file names. "Stop File Type" on the Home page ends it.
+Anyone on your home network can open the page while it runs and see file names. The red "Stop File Type" at the top right of every page ends it.
 Otherwise it waits in the background (about 4 MB, no work) until the console is switched off or jailbroken anew.
+
+## An open page after an update
+
+An open page asks every 5 seconds which version runs (`/ping`, not logged; not while the page is hidden). If another version took over, it loads
+itself again in the same folder, but not while a path is being typed. If File Type is not running, it says so and goes on by itself when it is
+back. A page that was opened by 1.5 or older cannot do this: reload it once by hand (triangle button).
 
 ## The icon in the Media bar
 
-1. On the Home page press **Add icon to Media bar**. It takes about 10 seconds. The button is there only while the icon is missing. If the icon's
-   files are there but the Media bar does not show it, open "Icon in the Media bar" at the bottom of the Home page and choose "Add icon again".
+1. On the Home page press **Add icon to Media bar**. It takes about 10 seconds. The button is there only while the icon is missing. File Type
+   goes by the icon's files in `/user/app/FTYP09797`: while they are there, the button is not shown.
 2. The icon opens the page. **It cannot start `filetype.elf`**: a PS5 icon of this kind only opens an address. So `filetype.elf` has to run already.
    Let it start by itself after each jailbreak: open Payload Manager, upload `filetype.elf`, and add it to its Autoload list after elfldr.
    If the icon shows "cannot connect", `filetype.elf` is not running.

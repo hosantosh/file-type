@@ -20,7 +20,9 @@
 #include <time.h>
 #include <unistd.h>
 
-#define VERSION "1.5"
+#ifndef VERSION
+#define VERSION "1.6"
+#endif
 #ifndef BUILD_DATE
 #define BUILD_DATE "(no date)"
 #endif
@@ -101,7 +103,7 @@ static const char SPRITE[] = {
 
 /* `path` NULL = no folder above; it also draws the path as links */
 static void head(sb_t *b, const char *title, const char *path, int home) {
-  out(b, "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>%s</title><link rel=\"stylesheet\" href=\"/look.css?" VERSION "\"></head><body>", title);
+  out(b, "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>%s</title><link rel=\"stylesheet\" href=\"/look.css?" VERSION "\"></head><body%s>", title, g_key[0] ? "" : " data-live=\"" VERSION "\""); /* the question page is not watched: it ends by itself */
   put(b, SPRITE, sizeof SPRITE - 1);
   out(b, "<div id=\"prog\"></div><script defer src=\"/look.js?" VERSION "\"></script><div id=\"view\"><header><div class=\"wrap\">");
   char up[PATHMAX]; snprintf(up, sizeof up, "%s", path ? path : "");
@@ -109,7 +111,7 @@ static void head(sb_t *b, const char *title, const char *path, int home) {
   if (has) { if (s == up) s++; *s = 0; }
   out(b, "<a class=\"nav%s\" data-back href=\"", home || !path ? " off" : ""); if (has) { out(b, "/ls?p="); url(b, up); } else out(b, "/"); out(b, "\">" ICON("back") "Back</a>");
   if (has) { out(b, "<a class=\"nav\" href=\"/ls?p="); url(b, up); out(b, "\">" ICON("up") "Up</a>"); } else out(b, "<span class=\"nav off\">" ICON("up") "Up</span>");
-  out(b, "<a class=\"nav%s\" href=\"/\">" ICON("home") "Home</a><span class=\"logo\">" ICON("logo") "<span>File Type</span></span></div></header><main class=\"wrap\">", home ? " off" : "");
+  out(b, "<a class=\"nav%s\" href=\"/\">" ICON("home") "Home</a>%s</div></header><main class=\"wrap\">", home ? " off" : "", g_key[0] || g_quit ? "<span class=\"logo\">" ICON("logo") "<span>File Type</span></span>" : "<form class=\"end\" method=\"post\" action=\"/quit\"><button class=\"nav stop\" title=\"Stop File Type\">" ICON("off") "<span>Stop File Type</span></button></form>");
   if (path) { /* Home > data > homebrew */
     char part[PATHMAX]; out(b, "<nav class=\"path\"><a href=\"/ls?p=/\">Root</a>");
     for (const char *p = path[0] == '/' ? path + 1 : path; *p;) {
@@ -176,7 +178,7 @@ static void page_home(sb_t *b, const char *host) {
   char fw[24], p[32], name[32]; struct stat st; const char *extra = getenv("FILETYPE_ROOT"); int usb = 0;
   env_fresh(0);
   head(b, "PS5 File Type", NULL, 1);
-  out(b, "<h1 class=\"hi\">What is this file, really?</h1><p class=\"dim\">Choose a place, then a file. You see its real type and what opens it.</p><h2>Places</h2><div class=\"grid\">");
+  out(b, "<div class=\"top hi\"><div><h1>What is this file, really?</h1><p class=\"dim\">Choose a place, then a file. You see its real type and what opens it.</p></div><div class=\"acts\"><a class=\"b\" href=\"/status\">" ICON("again") "Refresh</a><a class=\"b\" href=\"/log\">" ICON("doc") "Show log</a></div></div><h2>Places</h2><div class=\"grid\">");
   if (extra) place(b, extra, "Test folder", "folder");
   if (!stat("/data/homebrew", &st) && S_ISDIR(st.st_mode)) place(b, "/data/homebrew", "Homebrew", "app");
   if (!stat("/data", &st) && S_ISDIR(st.st_mode)) place(b, "/data", "Internal storage", "drive");
@@ -190,8 +192,7 @@ static void page_home(sb_t *b, const char *host) {
   out(b, "</div>");
   if (!usb) out(b, "<p class=\"dim\">No USB drive found. Plug one in and choose Refresh.</p>");
   out(b, "<h2>Or type a path</h2>"); path_form(b);
-  int icon = icon_state();
-  if (icon == ICON_MISSING) { out(b, "<h2>Icon in the Media bar</h2><div class=\"list\"><div class=\"row\">"); row_icon(b, "app"); out(b, "<span class=\"tx\"><span class=\"nm\">Open File Type from the Media bar</span><small>Takes about 10 seconds. The icon opens this page while filetype.elf is running; it cannot start it.</small></span><form method=\"post\" action=\"/icon\"><button class=\"b main\">Add icon to Media bar</button></form></div></div>"); }
+  if (icon_state() == ICON_MISSING) { out(b, "<h2>Icon in the Media bar</h2><div class=\"list\"><div class=\"row\">"); row_icon(b, "app"); out(b, "<span class=\"tx\"><span class=\"nm\">Open File Type from the Media bar</span><small>Takes about 10 seconds. The icon opens this page while filetype.elf is running; it cannot start it.</small></span><form method=\"post\" action=\"/icon\"><button class=\"b main\">Add icon to Media bar</button></form></div></div>"); }
   out(b, "<h2>Programs on this console</h2>");
   if (g_logerr) out(b, "<p class=\"note\">launch.log cannot be written: %s</p>", strerror(g_logerr));
   if (!g_env.procs_ok) out(b, "<p class=\"note\">The list of processes could not be read; only ports were checked.</p>");
@@ -201,8 +202,7 @@ static void page_home(sb_t *b, const char *host) {
   if (!g_env.nweb) out(b, "<div class=\"row\"><span class=\"dot\"></span><span class=\"tx\"><span class=\"nm\">Web explorer</span><small>None running. Not needed: files are chosen on this page. Looked for PS5 Web File Manager, PS5 File Explorer and websrv.%s</small></span></div>", g_env.fw >= 0x14000000 ? " websrv 0.35 and older does not start on firmware 14.xx." : "");
   out(b, "</div>");
   if (g_env.others[0]) { out(b, "<details><summary>All payload processes</summary>"); esc(b, g_env.others); out(b, "</details>"); }
-  if (icon == ICON_THERE) out(b, "<details><summary>Icon in the Media bar</summary><p>Its files are on this console. If the Media bar does not show it, add it again.</p><form method=\"post\" action=\"/icon\"><button class=\"b\">Add icon again</button></form></details>");
-  out(b, "<div class=\"acts\"><a class=\"b\" href=\"/status\">" ICON("again") "Refresh</a><a class=\"b\" href=\"/log\">" ICON("doc") "Show log</a><form method=\"post\" action=\"/quit\"><button class=\"b\">" ICON("off") "Stop File Type</button></form></div><p class=\"dim\">Version " VERSION " &middot; firmware %s</p>" END_PAGE, fw_text(g_env.fw, fw, sizeof fw));
+  out(b, "<p class=\"dim ver\">Version " VERSION " &middot; firmware %s</p>" END_PAGE, fw_text(g_env.fw, fw, sizeof fw));
 }
 
 typedef struct { char *name; int dir; uint64_t size; } ent_t;
@@ -453,7 +453,7 @@ static int serve(sock_t c) {
   if (!t || !e) return 0;
   *e = 0; t++;
   char *qs = strchr(t, '?'); if (qs) *qs++ = 0;
-  if (ua[0] && strcmp(ua, ua_seen)) { snprintf(ua_seen, sizeof ua_seen, "%s", ua); log_line("BROWSER %s%s", strstr(ua, "PlayStation 5") ? "the PS5's own browser: " : "", ua); }
+  if (ua[0] && strcmp(t, "/ping") && strcmp(ua, ua_seen)) { snprintf(ua_seen, sizeof ua_seen, "%s", ua); log_line("BROWSER %s%s", strstr(ua, "PlayStation 5") ? "the PS5's own browser: " : "", ua); }
   int from = get_from(qs), ping = 0, withp = get_p(qs, path, sizeof path);
   char hn[128]; snprintf(hn, sizeof hn, "%s", host); char *col = strchr(hn, ':'); if (col) *col = 0;
 
