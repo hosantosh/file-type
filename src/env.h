@@ -3,7 +3,7 @@
 #include "detect.h"
 #include "plat.h"
 
-enum { C_NO = 0, C_YES = 1, C_UNSURE = -1 };
+enum { C_NO = 0, C_YES = 1, C_UNSURE = -1, C_NONE = 2 /* not judged */ };
 
 typedef struct { char name[64]; int pid, port, compat; char version[64]; char note[260]; } tool_t;
 
@@ -13,6 +13,7 @@ typedef struct {
   tool_t elfldr;    /* pid 0 = not running */
   tool_t sm;
   tool_t web[4]; int nweb;
+  tool_t hen[3]; int nhen; /* kstuff, nexHEN, etaHEN: only the running ones, never needed */
   char others[600]; /* other *.elf processes */
 } env_t;
 

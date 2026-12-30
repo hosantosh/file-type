@@ -21,7 +21,7 @@
 #include <unistd.h>
 
 #ifndef VERSION
-#define VERSION "1.6"
+#define VERSION "1.7"
 #endif
 #ifndef BUILD_DATE
 #define BUILD_DATE "(no date)"
@@ -161,7 +161,7 @@ static void tool_row(sb_t *b, const tool_t *t, const char *host) {
   if (t->pid > 0) out(b, " &middot; process %d", t->pid);
   if (t->note[0]) { out(b, "<br>"); esc(b, t->note); }
   out(b, "</small></span>");
-  if (t->pid) out(b, "<span class=\"chip %s\">%s</span>", t->compat == C_YES ? "ok" : t->compat == C_NO ? "bad" : "mid", t->compat == C_YES ? "Compatible" : t->compat == C_NO ? "Not compatible" : "Not certain");
+  if (t->pid && t->compat != C_NONE) out(b, "<span class=\"chip %s\">%s</span>", t->compat == C_YES ? "ok" : t->compat == C_NO ? "bad" : "mid", t->compat == C_YES ? "Compatible" : t->compat == C_NO ? "Not compatible" : "Not certain");
   if (host && t->pid && t->port) { out(b, "<a class=\"b\" href=\"http://"); esc(b, host); out(b, ":%d/\">Open</a>", t->port); }
   out(b, "</div>");
 }
@@ -197,11 +197,14 @@ static void page_home(sb_t *b, const char *host) {
   if (g_logerr) out(b, "<p class=\"note\">launch.log cannot be written: %s</p>", strerror(g_logerr));
   if (!g_env.procs_ok) out(b, "<p class=\"note\">The list of processes could not be read; only ports were checked.</p>");
   out(b, "<div class=\"list\">");
-  tool_row(b, &g_env.elfldr, NULL); tool_row(b, &g_env.sm, host);
+  tool_row(b, &g_env.elfldr, NULL);
+  out(b, "</div><details><summary>All payload processes</summary>");
+  if (g_env.nhen || g_env.sm.pid || g_env.nweb) out(b, "<div class=\"list\">");
+  for (int i = 0; i < g_env.nhen; i++) tool_row(b, &g_env.hen[i], NULL);
+  if (g_env.sm.pid) tool_row(b, &g_env.sm, host);
   for (int i = 0; i < g_env.nweb; i++) tool_row(b, &g_env.web[i], host);
-  if (!g_env.nweb) out(b, "<div class=\"row\"><span class=\"dot\"></span><span class=\"tx\"><span class=\"nm\">Web explorer</span><small>None running. Not needed: files are chosen on this page. Looked for PS5 Web File Manager, PS5 File Explorer and websrv.%s</small></span></div>", g_env.fw >= 0x14000000 ? " websrv 0.35 and older does not start on firmware 14.xx." : "");
-  out(b, "</div>");
-  if (g_env.others[0]) { out(b, "<details><summary>All payload processes</summary>"); esc(b, g_env.others); out(b, "</details>"); }
+  if (g_env.nhen || g_env.sm.pid || g_env.nweb) out(b, "</div>");
+  out(b, "<p>"); esc(b, g_env.others[0] ? g_env.others : "None seen."); out(b, "</p></details>");
   out(b, "<p class=\"dim ver\">Version " VERSION " &middot; firmware %s</p>" END_PAGE, fw_text(g_env.fw, fw, sizeof fw));
 }
 

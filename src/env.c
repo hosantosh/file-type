@@ -1,4 +1,4 @@
-/* PS5 File Type - elfldr, ShadowMount+ and web explorers: running, version, compatible. GPLv3 or later. */
+/* PS5 File Type - elfldr, and the optional kstuff, nexHEN, etaHEN, ShadowMount+ and web explorers: running, version, compatible. GPLv3 or later. */
 #include "env.h"
 #include "life.h"
 #include "log.h"
@@ -149,6 +149,18 @@ void env_check(env_t *e) {
   }
   if (!m->pid) snprintf(m->note, sizeof m->note, "Load kstuff first, then shadowmountplus.elf (1.7beta13 or newer for 14.20).");
 
+  /* found by the names they give themselves; nothing is asked of them */
+  static const struct { const char *name, *proc[2]; } hen[] = { {"kstuff", {"kstuff.elf", "kstuff"}}, {"nexHEN", {"nexHEN Daemon"}}, {"etaHEN", {"etaHEN Critical services", "etaHEN Utility Daemon"}} };
+  step("checking kstuff, nexHEN and etaHEN");
+  for (int i = 0; i < 3; i++) for (int j = 0; j < 2 && hen[i].proc[j]; j++) {
+    int q = find(p, n, hen[i].proc[j]);
+    if (!q) continue;
+    tool_t *w = &e->hen[e->nhen++];
+    snprintf(w->name, sizeof w->name, "%s", hen[i].name); w->pid = q; w->compat = C_NONE;
+    snprintf(w->note, sizeof w->note, "Version not reported.");
+    break;
+  }
+
   step("checking web explorers");
   int pid = find(p, n, "web-file-mgr.elf");
   if (pid || !e->procs_ok) {
@@ -202,7 +214,7 @@ static void log_tool(const tool_t *t) {
   if (t->pid > 0) snprintf(pid, sizeof pid, ", process %d", t->pid);
   if (!t->pid && !t->port) { log_line("CHECK %s: NOT RUNNING. %s", t->name, t->note); return; }
   log_line("CHECK %s: %s%s, port %d, version %s, compatible: %s. %s", t->name, t->pid ? "RUNNING" : "OTHER PROGRAM ON ITS PORT", pid, t->port,
-           t->version[0] ? t->version : "not told", t->compat == C_YES ? "yes" : t->compat == C_NO ? "NO" : "not certain", t->note);
+           t->version[0] ? t->version : "not told", t->compat == C_YES ? "yes" : t->compat == C_NO ? "NO" : t->compat == C_NONE ? "not judged" : "not certain", t->note);
 }
 
 void env_log(const env_t *e) {
@@ -210,6 +222,7 @@ void env_log(const env_t *e) {
   log_line("CHECK firmware: %s", fw_text(e->fw, b, sizeof b));
   if (!e->procs_ok) log_line("ERROR the process list could not be read; only ports were checked");
   log_tool(&e->elfldr); log_tool(&e->sm);
+  for (int i = 0; i < e->nhen; i++) log_tool(&e->hen[i]);
   for (int i = 0; i < e->nweb; i++) log_tool(&e->web[i]);
   if (!e->nweb) log_line("CHECK web explorer: NONE RUNNING (looked for PS5 Web File Manager, PS5 File Explorer, websrv)");
   log_line("CHECK payload processes: %s", e->others[0] ? e->others : "none seen");

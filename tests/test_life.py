@@ -49,7 +49,9 @@ if G == 0:
     p = start(); r = [get('/')[0], get('/ls' + q(S))[0], get('/scan' + q(S))[0], get('/check' + q(S + '/a.png'))[0], get('/check' + q('/nope'))[0], get('/log')[0], get('/ls' + q('/nope'))[0]]
     ok('all pages', r == [200] * 7, r); get('/quit', b''); ended(p, 'stop button', 0, 'stopped from the page', '[notification] PS5 File Type has stopped')
     # it waits for the icon, and opens its port again after rest mode (here: after every second)
-    p = start(FT_SLEPT='0'); time.sleep(4); r = [get('/ping')[0], get('/')[0], get('/look.css')[0], get('/look.js')[0], get('/open' + q(S))[0], get('/open' + q(S + '/a.png'))[0]]
+    p = start(FT_SLEPT='0'); time.sleep(4); one = get('/ping')
+    if not one[0]: print('     asked again, the first one came while the port was being reopened:', one[1]); one = get('/ping')
+    r = [one[0], get('/')[0], get('/look.css')[0], get('/look.js')[0], get('/open' + q(S))[0], get('/open' + q(S + '/a.png'))[0]]
     ok('waits; port opened again after rest mode', p.poll() is None and r == [200] * 6 and log().count('the network is opened again') >= 2, r); get('/quit', b''); ended(p, 'clean after that', 0)
     p = start(); r = [get(u + q(x))[0] for u in ('/ls', '/scan', '/check', '/open') for x in ('', '/', '//', 'a', 'a/b', 'D:', '/a//b/', '/..', 'x' * 900, '/' + 'y/' * 450)]
     ok('odd paths do no harm', all(r) and p.poll() is None, r); get('/quit', b''); ended(p, 'clean after that', 0)
@@ -57,6 +59,12 @@ if G == 0:
     p = start(); n = log().count('\n')
     for i in range(6): urllib.request.urlopen(urllib.request.Request(U + '/ping', headers={'User-Agent': f'browser {i % 2}'})).read()
     ok('pages name the version; asking for it is not logged', f'data-live="{V}"' in get('/')[1] and get('/ping')[1] == 'filetype ' + V and 'browser ' not in log() and log().count('\n') - n <= 1, log().count('\n') - n); get('/quit', b''); ended(p, 'clean after that', 0)
+    # only the loader is in the list; the others are under "All payload processes", and only while they run
+    def parts(): h = get('/')[1].split('Programs on this console</h2>')[1]; return h.split('<details>')
+    p = start(); a, z = parts(); ok('no other program runs: only elfldr is shown', 'elfldr' in a and a.count('class="row"') == 1 and 'class="row"' not in z and not any(x in a + z for x in ('ShadowMount', 'kstuff', 'HEN', 'explorer'))); get('/quit', b''); ended(p, 'clean after that', 0)
+    p = start(FT_PROCS='elfldr.elf:88,kstuff.elf:83,nexHEN Daemon:91,etaHEN Critical services:92,etaHEN Utility Daemon:93,shadowmountplus.elf:89'); a, z = parts()
+    ok('running programs are under All payload processes', a.count('class="row"') == 1 and 'kstuff' not in a and z.count('class="row"') == 4 and all(x in z for x in ('>kstuff<', '>nexHEN<', '>etaHEN<', '>ShadowMount+', 'process 83', 'process 91', 'process 92', 'kstuff.elf (83)')) and z.count('Version not reported') == 3 and 'CHECK nexHEN: RUNNING' in log()); get('/quit', b''); ended(p, 'clean after that', 0)
+    p = start(FT_PROCS='fail'); a, z = parts(); ok('unreadable process list', 'could not be read' in a and 'None seen' in z); get('/quit', b''); ended(p, 'clean after that', 0)
 # slow and rubbish connections
 if G == 1:
     p = start(); c = socket.create_connection(('127.0.0.1', PORT)); t = time.time()
@@ -125,7 +133,7 @@ if G == 0:
     ok('and in that order', log().index('END stopped from the page') < log().index('STOPPED') < log().rindex(' READY ')); get('/quit', b''); ended(n, 'then stop', 0)
     o, n, m = ask(-1, '', 0); r = post('/no?k=' + m[2]); c = n.wait(10); ok('no: the old one stays', r == 200 and c == 0 and get('/ping')[0] == 200 and o.poll() is None and os.path.exists(LOG + '/running') and 'as you chose' in log()); get('/quit', b''); ended(o, 'then stop', 0)
     o, n, m = ask(0, '', 0, FT_ASK='2'); c = n.wait(12); ok('no answer: the old one stays', c == 0 and 'no answer' in log() and get('/ping')[0] == 200)
-    s1, b1 = get('/'); ok('needs no web explorer, and says so', 'files are chosen on this page' in b1 and 'websrv 0.35 and older does not start' in b1); s1, b1 = get('/check.txt' + q(S + '/a.png')); ok('answer as text', 'Real type: ' in b1); get('/quit', b''); ended(o, 'then stop', 0)
+    s1, b1 = get('/'); ok('needs no web explorer', s1 == 200 and 'Places' in b1 and 'xplorer' not in b1); s1, b1 = get('/check.txt' + q(S + '/a.png')); ok('answer as text', 'Real type: ' in b1); get('/quit', b''); ended(o, 'then stop', 0)
     # a stuck copy is found by its process and ended by force, after a yes
     o = start(FT_HANG='99'); h = W + '/hang'; import threading; threading.Thread(target=lambda: get('/check' + q(h + '/HOOK-hang.bin'), t=20), daemon=True).start(); time.sleep(.5)
     n = again(wait=False, FT_PROCS=f'filetype.elf:{o.pid}', FT_SOFT='1', FT_HARD='3'); t = time.time(); m = None

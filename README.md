@@ -34,15 +34,16 @@ None of these programs is included here. Please get them from their own pages.
 ## Details
 
 `filetype.elf` for a jailbroken PS5 (made for firmware 14.20). It reads a file's header, says what the file really is,
-whether its name fits, and what opens or installs it. It also shows whether elfldr, ShadowMount+ and a web explorer are
-running. It only reads files. The only things it writes are `launch.log`, `launch.old.log` and a small `running` mark beside them, and the icon for the Media bar
+whether its name fits, and what opens or installs it. It also shows whether elfldr is running and, under "All payload processes",
+which of kstuff, nexHEN, etaHEN, ShadowMount+ and the web explorers are. It only reads files. The only things it writes are `launch.log`, `launch.old.log` and a small `running` mark beside them, and the icon for the Media bar
 if you press its button. `filetype.elf` is all you need; nothing else has to be copied to the PS5.
 
 **Ran on a PS5 with firmware 14.20 on 31 Dec 2026:** start test, page, files, folder check and stop (1.1); 1.2 asking, No, Yes and
 replacing 1.1; 1.3 start test, page, file, folder check and stop. 1.4: start test, replacing 1.3, and its page answers. The icon was added on 31 Dec 2026
 by a separate program with the same code (8 seconds; firmware 14.20 needs the way through all apps), and it opens the page. 1.5 replaced 1.4 and runs;
 its icon button was not pressed there yet. 1.6 replaced 1.5, runs, and its layout was looked at on
-the TV; the page's self-reload was only tested on a PC. Not yet tried on a console: the crash report and the hang watchdog ending the program.
+the TV; the page's self-reload was only tested on a PC. 1.7 replaced 1.6, runs,
+lists kstuff and ShadowMount+ as running, and its layout was looked at on the TV; nexHEN and etaHEN were only tried on a PC, with made-up processes. Not yet tried on a console: the crash report and the hang watchdog ending the program.
 kstuff and ShadowMount+ happened to be loaded during these tests; File Type does not use them, but it has not been run without them yet.
 
 ## Use
@@ -58,8 +59,8 @@ kstuff and ShadowMount+ happened to be loaded during these tests; File Type does
 5. Choose a place, a folder, then a file. **Back** goes to the page before, **Up** to the folder above, **Home** to the first page; the path
    at the top has a link for each folder. "Check all files" checks a whole folder, 20 seconds at a time, with a Continue button.
 
-**It needs nothing but elfldr**, which loads it. Files are chosen on its own page; no web explorer is needed. It only shows whether
-ShadowMount+, PS5 Web File Manager, PS5 File Explorer or websrv run. websrv 0.35 and older does not start on firmware 14.xx (its issue #60).
+**It needs nothing but elfldr**, which loads it. Files are chosen on its own page; no web explorer is needed. "All payload processes" on the first page lists
+kstuff, nexHEN, etaHEN, ShadowMount+, PS5 Web File Manager, PS5 File Explorer and websrv while they run; none is needed. websrv 0.35 and older does not start on firmware 14.xx (its issue #60).
 
 Anyone on your home network can open the page while it runs and see file names. The red "Stop File Type" at the top right of every page ends it.
 Otherwise it waits in the background (about 4 MB, no work) until the console is switched off or jailbroken anew.
@@ -116,6 +117,7 @@ Send the log along when asking for a fix. It holds file names and the console's 
 
 ## Limits
 
+- kstuff, nexHEN and etaHEN are found by their process names; File Type found no way to ask them for a version, so it says "Version not reported".
 - elfldr tells no version number to anyone. Firmware 14.xx needs v0.28 or newer, so a running one is at least that, or patched.
 - `.ucp`: no public description of its header is known, so it is recognised by name only; the first bytes go into the log.
 - `.js`, `.lua` and raw `.bin` payloads have no header. Scripts are recognised by their words; a raw `.bin` cannot be proved.
@@ -136,6 +138,7 @@ Send the log along when asking for a fix. It holds file names and the console's 
 - [Payload Manager](https://github.com/itsPLK/ps5-payload-manager) by itsPLK, after [ftpsrv](https://github.com/ps5-payload-dev/ftpsrv) by John Törnblom:
   how to install an icon in the Media bar.
 - [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus) by drakmor: game image formats, its version API, and registering apps from firmware 12 on.
+- [kstuff-ng](https://github.com/EchoStretch/kstuff-ng), [nexHEN](https://github.com/ItsJokerZz/nexHEN) and [etaHEN](https://github.com/etaHEN/etaHEN): the names of their processes.
 - [MkPFS](https://github.com/PSBrew/MkPFS) by PSBrew: the PFS, FFPFS and FFPFSC layouts.
 - [PS5 Web File Manager](https://github.com/owendswang/ps5-web-file-manager) by owendswang: the package (PKG) header, and the settings of a web icon.
 - [PS5 Developer wiki](https://www.psdevwiki.com/ps5/): SELF and SLB2 headers. [FreeBSD](https://www.freebsd.org): UFS2 layout.
