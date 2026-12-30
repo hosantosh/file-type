@@ -115,4 +115,6 @@ Send the log along when asking for a fix. It holds file names and the console's 
 (github.com/ps5-payload-dev/sdk). The icon's source is `icon/icon0.svg`. The build also runs the tests, among them `tests/test_life.py`, which forces crashes, hangs, lack of memory, a full drive and slow connections. A new file type goes into `identify()` in `src/detect.c`, its advice into
 `src/advice.c`, a sample into `tests/make_samples.py`. Licence: GPLv3 or later, as the SDK.
 
+Copyright (C) 2026 hosantosh. Free software under the GNU General Public License, version 3 or later; see [LICENSE](LICENSE). It comes without any warranty.
+
 Built with assistance from Claude.
