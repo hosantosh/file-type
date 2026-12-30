@@ -1,12 +1,14 @@
-# PS5 File Type 1.4 (31 Dec 2026)
+# PS5 File Type 1.5 (31 Dec 2026)
 
 `filetype.elf` for a jailbroken PS5 (made for firmware 14.20). It reads a file's header, says what the file really is,
 whether its name fits, and what opens or installs it. It also shows whether elfldr, ShadowMount+ and a web explorer are
-running. It only reads files. The only things it writes are `launch.log`, `launch.old.log` and a small `running` mark beside them.
+running. It only reads files. The only things it writes are `launch.log`, `launch.old.log` and a small `running` mark beside them, and the icon for the Media bar
+if you press its button. `filetype.elf` is all you need; nothing else has to be copied to the PS5.
 
 **Ran on a PS5 with firmware 14.20 on 31 Dec 2026:** start test, page, files, folder check and stop (1.1); 1.2 asking, No, Yes and
-replacing 1.1; 1.3 start test, page, file, folder check and stop. 1.4: start test, replacing 1.3, and its page answers. The first `filetype-icon.elf` got stuck
-while the console loaded its libraries, before any log line; the rebuilt one added the icon in 8 seconds and ended cleanly (firmware 14.20 needs the way through all apps). Not yet tried on a console: the crash report and the hang watchdog ending the program.
+replacing 1.1; 1.3 start test, page, file, folder check and stop. 1.4: start test, replacing 1.3, and its page answers. The icon was added on 31 Dec 2026
+by a separate program with the same code (8 seconds; firmware 14.20 needs the way through all apps), and it opens the page. **1.5, with the icon
+button, has only been tested on a PC so far.** Not yet tried on a console: the crash report and the hang watchdog ending the program.
 
 ## Use
 
@@ -29,15 +31,18 @@ Otherwise it waits in the background (about 4 MB, no work) until the console is 
 
 ## The icon in the Media bar
 
-1. Once: `powershell -ExecutionPolicy Bypass -File send-filetype.ps1 <PS5 address> -Icon`. `filetype-icon.elf` adds the icon "File Type", says so and ends.
+1. On the Home page press **Add icon to Media bar**. It takes about 10 seconds. The button is there only while the icon is missing. If the icon's
+   files are there but the Media bar does not show it, open "Icon in the Media bar" at the bottom of the Home page and choose "Add icon again".
 2. The icon opens the page. **It cannot start `filetype.elf`**: a PS5 icon of this kind only opens an address. So `filetype.elf` has to run already.
    Let it start by itself after each jailbreak: open Payload Manager, upload `filetype.elf`, and add it to its Autoload list after elfldr.
    If the icon shows "cannot connect", `filetype.elf` is not running.
+3. To remove the icon: Options button on it, Delete. It does not come back by itself.
 
-`filetype-icon.elf` is a program of its own, so that `filetype.elf` itself still changes nothing. It writes `param.json` and `icon0.png` into
-`/user/app/FTYP09797/sce_sys` and asks the console's own installer to show them, as Payload Manager does for its icon. On a firmware without
-the installer's call for a single app it asks it to go through all apps in `/user/app`, as ShadowMount+ does from firmware 12 on. If the installer
-refuses, both files are taken away again. Sent a second time, it changes nothing. To remove the icon: Options button on it, Delete.
+The button writes `param.json` and `icon0.png` into `/user/app/FTYP09797/sce_sys` and asks the console's own installer to show them, as Payload
+Manager does for its icon. On a firmware without the installer's call for a single app it asks it to go through all apps in `/user/app`, as
+ShadowMount+ does from firmware 12 on. If the installer refuses, both files are taken away again. The installer's libraries are loaded only when the
+button is pressed. If the installer hangs, the watchdog ends File Type after 80 seconds (30 while loading); start it again then. Only the page itself
+can press the button, not another web site.
 
 ## Only one copy at a time
 
@@ -49,7 +54,7 @@ force after 25, only if it does not react), and the new one goes on when it is r
 
 ## How it protects the console
 
-- It runs as a process of its own. It changes no files, settings or other programs, and opens no devices.
+- It runs as a process of its own. Apart from the icon button it changes no files, settings or other programs. It opens no devices.
 - One start and one end (`src/life.c`): every normal end closes and frees everything, and the `END` line in the log counts what is left (0).
 - A crash is logged and shown on the screen, then the program is gone. The system takes back what it held.
 - A watchdog ends it when nothing moves for 30 seconds, for example a drive that does not answer, and says at which step.

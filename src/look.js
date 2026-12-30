@@ -33,7 +33,7 @@
   });
   d.addEventListener('submit', function (e) {
     var f = e.target;
-    if (f.method !== 'get') return;
+    if (f.method !== 'get') { d.body.classList.add('busy'); return; }
     e.preventDefault();
     if (f.p.value.trim()) show(f.action + '?p=' + encodeURIComponent(f.p.value.trim()), true);
   });

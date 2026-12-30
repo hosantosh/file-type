@@ -136,27 +136,37 @@ if G == 0:
         r = post('/yes?k=' + m[2]); c = o.wait(15); time.sleep(1.5); ok('an earlier version is replaced', 'version 1.' in m[1] and 'newer' in m[1] and c == 0 and get('/ping')[1] == 'filetype ' + V); get('/quit', b''); ended(n, 'then stop', 0)
     # the start test
     p = start('selftest_pc.exe', wait=False); ended(p, 'start test program', 0, 'TEST RESULT: ALL OK', 'all 8 checks passed')
-# the icon program
+# the icon button
 if G == 1:
     A = W + '/app'; T = A + '/FTYP09797'; P = [T + '/sce_sys/param.json', T + '/sce_sys/icon0.png']; I = os.path.dirname(os.path.abspath(__file__)) + '/../icon/'
-    def icon(name, code, *texts, files=None, **env):
-        p = start('icon_pc.exe', wait=False, FT_APPROOT=A, **env); ended(p, 'icon: ' + name, code, *texts)
-        if files is not None: ok('  its files ' + ('are right' if files else 'are gone'), all(os.path.exists(f) and open(f, 'rb').read() == open(I + os.path.basename(f), 'rb').read() for f in P) if files else not os.path.exists(T))
-    shutil.rmtree(A, ignore_errors=True); icon('no app folder', 1, 'is not there', 'not added'); os.makedirs(A)
-    icon('installer does not start', 1, 'did not start (0x', files=False, FT_INIT='5')
-    icon('installer refuses', 1, 'refused the icon (0x80990015)', 'UNDO', files=False, FT_INSTALL='-2137456619')
-    icon('installer cannot be loaded', 1, 'libSceAppInstUtil.sprx could not be loaded', files=False, FT_NOLIB='AppInst')
-    icon('system service cannot be loaded', 1, 'libSceSystemService.sprx could not be loaded', files=False, FT_NOLIB='SystemService')
-    icon('firmware without the single call', 0, 'through the list of all apps', 'called for all', files=True, FT_NODIR='1'); shutil.rmtree(T)
-    icon('"was already there"', 0, 'answered 0x80990002', 'OK, added', files=True, FT_INSTALL='-2137456638'); shutil.rmtree(T)
-    p = start('icon_pc.exe', wait=False, FT_APPROOT=A, FT_HANG='2', FT_HOOKLIB='HOOK-hang'); c = p.wait(20); ok('icon: stuck while loading the installer: ends itself, says where', c == 3 and "while: loading the console's libSceAppInstUtil.sprx" in log() and not os.path.exists(T), c)
-    icon('no memory', 1, 'UNDO', files=False, FT_FAILMEM='1')
-    icon('new', 0, 'ICON RESULT: OK, added', 'installer called for FTYP09797 in ' + A + '/', 'Find it in the Media bar', files=True)
-    icon('a second time', 0, 'already there', files=True); ok('  and the installer is left alone', 'installer called' not in log())
-    open(P[1], 'wb').write(b'old'); icon('an older icon', 0, 'UPDATE', 'OK, added', files=True)
-    shutil.rmtree(T); p = start('icon_pc.exe', wait=False, FT_APPROOT=A, FT_HOOK='HOOK-crash'); c = p.wait(20); ok('icon: crash in the installer is told', c == 1 and 'CRASH' in log() and "installer is adding the icon" in log(), c)
-    shutil.rmtree(T); p = start('icon_pc.exe', wait=False, FT_APPROOT=A, FT_HANG='2', FT_HOOK='HOOK-hang'); c = p.wait(20); ok('icon: a stuck installer is ended', c == 3 and 'HANG' in log(), c)
-    p = start(); icon_p = subprocess.run([X + '/icon_pc.exe'], env={**os.environ, 'FILETYPE_DIR': LOG, 'FT_APPROOT': A}, stdout=subprocess.PIPE); ok('icon while filetype runs: neither disturbs the other', icon_p.returncode == 0 and get('/ping')[0] == 200 and os.path.exists(LOG + '/running')); get('/quit', b''); ended(p, 'then stop', 0)
+    def right(): return all(os.path.exists(f) and open(f, 'rb').read() == open(I + os.path.basename(f), 'rb').read() for f in P)
+    BIG, SMALL = 'Add icon to Media bar', 'Add icon again'
+    def press(h=None):
+        try: r = urllib.request.urlopen(urllib.request.Request(U + '/icon', data=b'', headers=h or {}), timeout=30); return r.status, r.read().decode()
+        except urllib.error.HTTPError as e: return e.code, ''
+        except OSError: return 0, ''
+    def icon(name, good, *texts, files, code=200, **env):   # press, look, stop
+        p = start(FT_APPROOT=A, **env); s, b = press(); l = log(); miss = [x for x in texts if x not in l + b]
+        ok('icon: ' + name, s == code and (s != 200 or ('The icon is added' if good else 'was not added') in b) and not miss and (right() if files else not os.path.exists(T)) and get('/ping')[0] == code, (s, miss) if miss or s != code else '')
+        get('/quit', b''); ended(p, '  clean after that', 0)
+    shutil.rmtree(A, ignore_errors=True)
+    p = start(FT_APPROOT=A); b = get('/')[1]; ok('icon: no app folder, no button', BIG not in b and SMALL not in b and 'app folder is not there' in press()[1]); get('/quit', b''); p.wait(10); os.makedirs(A)
+    icon('installer does not start', 0, 'did not start (0x', files=False, FT_INIT='5')
+    icon('installer refuses', 0, 'refused the icon (0x80990015)', 'UNDO', files=False, FT_INSTALL='-2137456619')
+    icon('installer cannot be loaded', 0, 'libSceAppInstUtil.sprx could not be loaded', files=False, FT_NOLIB='AppInst')
+    icon('system service cannot be loaded', 0, 'libSceSystemService.sprx could not be loaded', files=False, FT_NOLIB='SystemService')
+    icon('no memory', 0, 'UNDO', files=False, code=507, FT_FAILMEM='1')
+    icon('firmware without the single call', 1, 'through the list of all apps', 'called for all', files=True, FT_NODIR='1'); shutil.rmtree(T)
+    icon('"was already there"', 1, 'answered 0x80990002', 'OK, added', files=True, FT_INSTALL='-2137456638'); shutil.rmtree(T)
+    p = start(FT_APPROOT=A); b = get('/')[1]; ok('icon: the button is there, and nothing happens without it', BIG in b and not os.path.exists(T) and 'LIB ' not in log())
+    H = f'127.0.0.1:{PORT}'; ok('icon: other web sites are refused', [press({'Origin': o})[0] for o in ('http://evil.example', 'null', 'http://127.0.0.1:1')] == [403] * 3 and get('/icon')[0] == 404 and not os.path.exists(T))
+    s, b = press({'Origin': 'http://' + H}); b2 = get('/')[1]; ok('icon: new, from the page itself', s == 200 and 'The icon is added' in b and right() and BIG not in b2 and SMALL in b2 and 'NEW ' in log() and f'installer called for FTYP09797 in {A}/' in log())
+    s, b = press(); ok('icon: again, in the same run', s == 200 and 'AGAIN' in log() and right() and log().count('LIB ') == 3)
+    shutil.rmtree(T); ok('icon: deleted, so the button is back', BIG in get('/')[1]); get('/quit', b''); ended(p, '  clean after that', 0)
+    os.makedirs(T + '/sce_sys'); open(P[1], 'wb').write(b'old'); icon('an older icon', 1, 'UPDATE', files=True)
+    p = start(FT_APPROOT=A, FT_INSTALL='7'); s, b = press(); ok('icon: a refused repeat leaves the good files', 'was not added' in b and right() and 'UNDO' not in log()); get('/quit', b''); p.wait(10)
+    for name, env, code, texts in (('crash in the installer is told', {'FT_HOOK': 'HOOK-crash'}, 1, ['CRASH', 'installer is adding the icon']), ('a stuck installer is ended', {'FT_HOOK': 'HOOK-hang', 'FT_HANG': '2'}, 3, ['HANG', 'installer is adding the icon']), ('stuck while loading it', {'FT_HOOKLIB': 'HOOK-hang', 'FT_HANG': '2'}, 3, ['HANG', "while: loading the console's libSceAppInstUtil.sprx"])):
+        shutil.rmtree(T, ignore_errors=True); p = start(FT_APPROOT=A, **env); press(); ended(p, 'icon: ' + name, code, *texts, clean=False)
 # again and again
 n = int(os.environ.get('ROUNDS', 5)); t = time.time(); r = 0
 for i in range(n):

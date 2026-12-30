@@ -1,8 +1,10 @@
 /* PS5 File Type - tells what a file really is, from its header, and what opens it.
    Made for a jailbroken PS5 (firmware 14.20). Reads files only; never changes them.
+   It writes its log and, only when asked on the page, the icon for the Media bar (icon.c).
    GPLv3 or later (built with ps5-payload-sdk). */
 #include "detect.h"
 #include "env.h"
+#include "icon.h"
 #include "life.h"
 #include "log.h"
 #include "plat.h"
@@ -18,7 +20,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define VERSION "1.4"
+#define VERSION "1.5"
 #ifndef BUILD_DATE
 #define BUILD_DATE "(no date)"
 #endif
@@ -188,6 +190,8 @@ static void page_home(sb_t *b, const char *host) {
   out(b, "</div>");
   if (!usb) out(b, "<p class=\"dim\">No USB drive found. Plug one in and choose Refresh.</p>");
   out(b, "<h2>Or type a path</h2>"); path_form(b);
+  int icon = icon_state();
+  if (icon == ICON_MISSING) { out(b, "<h2>Icon in the Media bar</h2><div class=\"list\"><div class=\"row\">"); row_icon(b, "app"); out(b, "<span class=\"tx\"><span class=\"nm\">Open File Type from the Media bar</span><small>Takes about 10 seconds. The icon opens this page while filetype.elf is running; it cannot start it.</small></span><form method=\"post\" action=\"/icon\"><button class=\"b main\">Add icon to Media bar</button></form></div></div>"); }
   out(b, "<h2>Programs on this console</h2>");
   if (g_logerr) out(b, "<p class=\"note\">launch.log cannot be written: %s</p>", strerror(g_logerr));
   if (!g_env.procs_ok) out(b, "<p class=\"note\">The list of processes could not be read; only ports were checked.</p>");
@@ -197,6 +201,7 @@ static void page_home(sb_t *b, const char *host) {
   if (!g_env.nweb) out(b, "<div class=\"row\"><span class=\"dot\"></span><span class=\"tx\"><span class=\"nm\">Web explorer</span><small>None running. Not needed: files are chosen on this page. Looked for PS5 Web File Manager, PS5 File Explorer and websrv.%s</small></span></div>", g_env.fw >= 0x14000000 ? " websrv 0.35 and older does not start on firmware 14.xx." : "");
   out(b, "</div>");
   if (g_env.others[0]) { out(b, "<details><summary>All payload processes</summary>"); esc(b, g_env.others); out(b, "</details>"); }
+  if (icon == ICON_THERE) out(b, "<details><summary>Icon in the Media bar</summary><p>Its files are on this console. If the Media bar does not show it, add it again.</p><form method=\"post\" action=\"/icon\"><button class=\"b\">Add icon again</button></form></details>");
   out(b, "<div class=\"acts\"><a class=\"b\" href=\"/status\">" ICON("again") "Refresh</a><a class=\"b\" href=\"/log\">" ICON("doc") "Show log</a><form method=\"post\" action=\"/quit\"><button class=\"b\">" ICON("off") "Stop File Type</button></form></div><p class=\"dim\">Version " VERSION " &middot; firmware %s</p>" END_PAGE, fw_text(g_env.fw, fw, sizeof fw));
 }
 
@@ -413,6 +418,20 @@ static int send_all(sock_t s, const char *p, size_t n, long long end) { /* 0 = a
   return 0;
 }
 
+/* a button counts only when pressed on this very page: other web sites may not stop the program or add the icon */
+static int own_page(const char *req, const char *host) {
+  char o[200], want[200]; header(req, "Origin", o, sizeof o); snprintf(want, sizeof want, "http://%s", host);
+  return !o[0] || !strcmp(o, want);
+}
+
+static void page_icon(sb_t *b) {
+  const char *why = icon_add();
+  head(b, "Icon in the Media bar", NULL, 0);
+  if (why) { out(b, "<h1 class=\"hi\">The icon was not added</h1><div class=\"card\"><p>"); esc(b, why); out(b, "</p><p class=\"dim\">File Type goes on as before. The log has the details.</p></div>"); }
+  else out(b, "<h1 class=\"hi\">The icon is added</h1><div class=\"card\"><p>Look for <b>File Type</b> in the Media bar.</p><p class=\"dim\">It opens this page while filetype.elf is running. To have it always running, add filetype.elf to Payload Manager's Autoload list. To remove the icon: Options button on it, then Delete.</p></div>");
+  out(b, "<div class=\"acts\"><a class=\"b main\" href=\"/\">" ICON("home") "Home</a><a class=\"b\" href=\"/log\">" ICON("doc") "Show log</a></div>" END_PAGE);
+}
+
 /* 1 = somebody really used the page (keeps the program awake) */
 static int serve(sock_t c) {
   static char q[8192], ua_seen[160]; size_t n = 0; char host[128], ua[160], path[PATHMAX], hd[640]; sb_t *b = &g_page;
@@ -428,6 +447,7 @@ static int serve(sock_t c) {
   q[n] = 0;
   if (!strstr(q, "\r\n\r\n")) return 0;
   header(q, "Host", host, sizeof host); header(q, "User-Agent", ua, sizeof ua);
+  int own = own_page(q, host);
   int post = !strncmp(q, "POST ", 5);
   char *t = strchr(q, ' '), *e = t ? strchr(t + 1, ' ') : NULL;
   if (!t || !e) return 0;
@@ -454,6 +474,8 @@ static int serve(sock_t c) {
       out(b, "</div><div class=\"acts\"><form method=\"post\" action=\"/yes?k=%s\"><button class=\"b main\">Yes, stop it and start this one</button></form><form method=\"post\" action=\"/no?k=%s\"><button class=\"b\">No, keep the running one</button></form></div>" END_PAGE, g_key, g_key);
     }
   }
+  else if (post && !own) { status = "403 Forbidden"; log_line("WARN another web site asked for %s: refused", t); }
+  else if (post && !strcmp(t, "/icon")) page_icon(b);
   else if (post && !strcmp(t, "/quit")) { g_quit = 1; head(b, "Stopped", NULL, 1); out(b, "<h1>PS5 File Type has stopped</h1><p>Start filetype.elf again to use it: with Payload Manager, or send it from the PC.</p>" END_PAGE); }
   else if (post) { status = "405 Method Not Allowed"; }
   else if (!strcmp(t, "/")) page_home(b, hn);
