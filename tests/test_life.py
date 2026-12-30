@@ -47,10 +47,11 @@ def ended(p, name, code, *texts, clean=True, t=15):
 if G == 0:
     p = start(); r = [get('/')[0], get('/ls' + q(S))[0], get('/scan' + q(S))[0], get('/check' + q(S + '/a.png'))[0], get('/check' + q('/nope'))[0], get('/log')[0], get('/ls' + q('/nope'))[0]]
     ok('all pages', r == [200] * 7, r); get('/quit', b''); ended(p, 'stop button', 0, 'stopped from the page', '[notification] PS5 File Type has stopped')
-    # nobody uses it; a poller that only pings must not keep it awake
-    p = start(FT_IDLE='3'); t = time.time()
-    while p.poll() is None and time.time() - t < 12: get('/ping', t=2); time.sleep(.3)
-    ended(p, 'unused: ends itself', 0, 'nobody used it')
+    # it waits for the icon, and opens its port again after rest mode (here: after every second)
+    p = start(FT_SLEPT='0'); time.sleep(4); r = [get('/ping')[0], get('/')[0], get('/look.css')[0], get('/look.js')[0], get('/open' + q(S))[0], get('/open' + q(S + '/a.png'))[0]]
+    ok('waits; port opened again after rest mode', p.poll() is None and r == [200] * 6 and log().count('the network is opened again') >= 2, r); get('/quit', b''); ended(p, 'clean after that', 0)
+    p = start(); r = [get(u + q(x))[0] for u in ('/ls', '/scan', '/check', '/open') for x in ('', '/', '//', 'a', 'a/b', 'D:', '/a//b/', '/..', 'x' * 900, '/' + 'y/' * 450)]
+    ok('odd paths do no harm', all(r) and p.poll() is None, r); get('/quit', b''); ended(p, 'clean after that', 0)
 # slow and rubbish connections
 if G == 1:
     p = start(); c = socket.create_connection(('127.0.0.1', PORT)); t = time.time()
@@ -135,6 +136,27 @@ if G == 0:
         r = post('/yes?k=' + m[2]); c = o.wait(15); time.sleep(1.5); ok('an earlier version is replaced', 'version 1.' in m[1] and 'newer' in m[1] and c == 0 and get('/ping')[1] == 'filetype ' + V); get('/quit', b''); ended(n, 'then stop', 0)
     # the start test
     p = start('selftest_pc.exe', wait=False); ended(p, 'start test program', 0, 'TEST RESULT: ALL OK', 'all 8 checks passed')
+# the icon program
+if G == 1:
+    A = W + '/app'; T = A + '/FTYP09797'; P = [T + '/sce_sys/param.json', T + '/sce_sys/icon0.png']; I = os.path.dirname(os.path.abspath(__file__)) + '/../icon/'
+    def icon(name, code, *texts, files=None, **env):
+        p = start('icon_pc.exe', wait=False, FT_APPROOT=A, **env); ended(p, 'icon: ' + name, code, *texts)
+        if files is not None: ok('  its files ' + ('are right' if files else 'are gone'), all(os.path.exists(f) and open(f, 'rb').read() == open(I + os.path.basename(f), 'rb').read() for f in P) if files else not os.path.exists(T))
+    shutil.rmtree(A, ignore_errors=True); icon('no app folder', 1, 'is not there', 'not added'); os.makedirs(A)
+    icon('installer does not start', 1, 'did not start (0x', files=False, FT_INIT='5')
+    icon('installer refuses', 1, 'refused the icon (0x80990015)', 'UNDO', files=False, FT_INSTALL='-2137456619')
+    icon('installer cannot be loaded', 1, 'libSceAppInstUtil.sprx could not be loaded', files=False, FT_NOLIB='AppInst')
+    icon('system service cannot be loaded', 1, 'libSceSystemService.sprx could not be loaded', files=False, FT_NOLIB='SystemService')
+    icon('firmware without the single call', 0, 'through the list of all apps', 'called for all', files=True, FT_NODIR='1'); shutil.rmtree(T)
+    icon('"was already there"', 0, 'answered 0x80990002', 'OK, added', files=True, FT_INSTALL='-2137456638'); shutil.rmtree(T)
+    p = start('icon_pc.exe', wait=False, FT_APPROOT=A, FT_HANG='2', FT_HOOKLIB='HOOK-hang'); c = p.wait(20); ok('icon: stuck while loading the installer: ends itself, says where', c == 3 and "while: loading the console's libSceAppInstUtil.sprx" in log() and not os.path.exists(T), c)
+    icon('no memory', 1, 'UNDO', files=False, FT_FAILMEM='1')
+    icon('new', 0, 'ICON RESULT: OK, added', 'installer called for FTYP09797 in ' + A + '/', 'Find it in the Media bar', files=True)
+    icon('a second time', 0, 'already there', files=True); ok('  and the installer is left alone', 'installer called' not in log())
+    open(P[1], 'wb').write(b'old'); icon('an older icon', 0, 'UPDATE', 'OK, added', files=True)
+    shutil.rmtree(T); p = start('icon_pc.exe', wait=False, FT_APPROOT=A, FT_HOOK='HOOK-crash'); c = p.wait(20); ok('icon: crash in the installer is told', c == 1 and 'CRASH' in log() and "installer is adding the icon" in log(), c)
+    shutil.rmtree(T); p = start('icon_pc.exe', wait=False, FT_APPROOT=A, FT_HANG='2', FT_HOOK='HOOK-hang'); c = p.wait(20); ok('icon: a stuck installer is ended', c == 3 and 'HANG' in log(), c)
+    p = start(); icon_p = subprocess.run([X + '/icon_pc.exe'], env={**os.environ, 'FILETYPE_DIR': LOG, 'FT_APPROOT': A}, stdout=subprocess.PIPE); ok('icon while filetype runs: neither disturbs the other', icon_p.returncode == 0 and get('/ping')[0] == 200 and os.path.exists(LOG + '/running')); get('/quit', b''); ended(p, 'then stop', 0)
 # again and again
 n = int(os.environ.get('ROUNDS', 5)); t = time.time(); r = 0
 for i in range(n):

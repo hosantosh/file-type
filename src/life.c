@@ -12,10 +12,11 @@
 #define HANG_S 30
 volatile int g_stop;
 static atomic_int g_ticks, g_rounds, g_dying, g_dogstop;
-static int g_dog, g_hang = HANG_S;
+static int g_dog, g_normal = HANG_S; static atomic_int g_hang = HANG_S;
 static char g_msg[700];
 
 void beat(void) { atomic_store(&g_ticks, 0); }
+void life_patience(int s) { beat(); atomic_store(&g_hang, s && g_normal == HANG_S ? s : g_normal); }
 int life_watched(void) { return atomic_load(&g_rounds) > 0; }
 
 static void say(const char *a, const char *b) { /* no printf: this also runs after a crash */
@@ -35,9 +36,9 @@ void life_crash(const char *what) {
 /* counts seconds it was awake itself, so rest mode does not look like a hang */
 static void dog(void) {
   while (!atomic_load(&g_dogstop)) {
-    for (int i = 0; i < 10 && !atomic_load(&g_dogstop); i++) plat_sleep_ms(100);
+    for (int i = 0; i < 4 && !atomic_load(&g_dogstop); i++) plat_sleep_ms(250);
     atomic_fetch_add(&g_rounds, 1);
-    if (atomic_fetch_add(&g_ticks, 1) + 1 < g_hang || atomic_load(&g_dogstop)) continue;
+    if (atomic_fetch_add(&g_ticks, 1) + 1 < atomic_load(&g_hang) || atomic_load(&g_dogstop)) continue;
     if (atomic_exchange(&g_dying, 1)) return;
     plat_last_resort(5);
     say("it was stuck, usually a drive that does not answer", g_step); plat_notify(g_msg); /* first: the log's drive may be the stuck one */
@@ -47,7 +48,7 @@ static void dog(void) {
 }
 
 void life_start(const char *title) {
-  g_hang = plat_tune("FT_HANG", HANG_S);
+  g_normal = plat_tune("FT_HANG", HANG_S); atomic_store(&g_hang, g_normal);
   plat_init();
   plat_crash_handlers();
   log_open();

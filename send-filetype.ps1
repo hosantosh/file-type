@@ -2,9 +2,11 @@
 # That file is the only trace if the console cannot load the ELF at all.
 #   powershell -ExecutionPolicy Bypass -File send-filetype.ps1 192.168.1.50 -Test     first: the small start test
 #   powershell -ExecutionPolicy Bypass -File send-filetype.ps1 192.168.1.50
+#   powershell -ExecutionPolicy Bypass -File send-filetype.ps1 192.168.1.50 -Icon     once: the icon in the Media bar
 #   -Replace     answers "yes" when a copy already runs; without it you are asked here
-param([Parameter(Mandatory)][string]$Ps5, [switch]$Test, [switch]$Replace, [int]$Port = 9021, [int]$PagePort = 9797, [int]$Listen = 12)
-$elf = Join-Path $PSScriptRoot $(if ($Test) { 'filetype-test.elf' } else { 'filetype.elf' })
+param([Parameter(Mandatory)][string]$Ps5, [switch]$Test, [switch]$Icon, [switch]$Replace, [int]$Port = 9021, [int]$PagePort = 9797, [int]$Listen = 0)
+if (-not $Listen) { $Listen = if ($Icon) { 125 } else { 12 } }
+$elf = Join-Path $PSScriptRoot $(if ($Icon) { 'filetype-icon.elf' } elseif ($Test) { 'filetype-test.elf' } else { 'filetype.elf' })
 $log = Join-Path $PSScriptRoot 'launch-pc.log'
 function Say($t) { $l = '{0:yyyy-MM-dd HH:mm:ss}  {1}' -f (Get-Date), $t; Write-Host $l; Add-Content -LiteralPath $log -Value $l -Encoding UTF8 }
 function Connect($port, $ms) {
@@ -46,6 +48,10 @@ try {
 } catch { Say "ERROR while sending: $($_.Exception.Message)" } finally { $c.Close() }
 $out.ToString() -split "`r?`n" | Where-Object { $_ } | ForEach-Object { Say "  PS5> $_" }
 if (-not $Test -and $out.ToString() -match 'END (.*running copy stays.*|another start.*?) \|') { Say "OK $($Matches[1]); the new one has ended"; exit 0 }
+if ($Icon) {
+    if ($out.ToString() -match 'ICON RESULT: (OK, [^\r\n]*)') { Say "$($Matches[1]). Look in the Media bar for File Type"; exit 0 }
+    Say 'ERROR the icon was not added. The PS5> lines above say why.'; exit 3
+}
 if ($Test) {
     if ($out.ToString().Contains('TEST RESULT: ALL OK') -and $out.ToString().Contains('  END ')) { Say 'OK the start test passed and ended by itself'; exit 0 }
     Say 'ERROR the start test did not finish. The last PS5> line above shows how far it came; do not send filetype.elf yet.'; exit 3

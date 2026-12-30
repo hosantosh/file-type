@@ -147,7 +147,7 @@ void env_check(env_t *e) {
       snprintf(m->note, sizeof m->note, "Running, but it does not answer on port %d, so its version is not known: its API is off (api_enabled in /data/shadowmount/config.ini), or it is an old version, or still starting. See /data/shadowmount/debug.log.", port);
     }
   }
-  if (!m->pid) snprintf(m->note, sizeof m->note, "Not running. Load kstuff first, then shadowmountplus.elf (1.7beta13 or newer for 14.20).");
+  if (!m->pid) snprintf(m->note, sizeof m->note, "Load kstuff first, then shadowmountplus.elf (1.7beta13 or newer for 14.20).");
 
   step("checking web explorers");
   int pid = find(p, n, "web-file-mgr.elf");

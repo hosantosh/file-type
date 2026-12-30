@@ -113,6 +113,7 @@ int plat_connect(int port, int ms, sock_t *out) {
   *out = s; return 0;
 }
 void plat_sync(int fd) { fsync(fd); }
+int plat_mounted(const char *p) { struct stat a, b; return !stat(p, &a) && !stat("/mnt", &b) && S_ISDIR(a.st_mode) && a.st_dev != b.st_dev; }
 int plat_mkdir(const char *p) { return mkdir(p, 0777); }
 void plat_sleep_ms(int ms) { usleep((useconds_t)ms * 1000); }
 long plat_write(int fd, const char *p, size_t n) { return (long)write(fd, p, n); }

@@ -50,5 +50,6 @@ int plat_connect(int port, int ms, sock_t *out) {
   *out = s; return 0;
 }
 void plat_sync(int fd) { (void)fd; }
+int plat_mounted(const char *p) { const char *e = getenv("FT_USB"); return e && !strcmp(e, p); }
 int plat_mkdir(const char *p) { return _mkdir(p); }
 void plat_sleep_ms(int ms) { Sleep((DWORD)ms); }

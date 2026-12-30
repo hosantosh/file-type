@@ -1,12 +1,12 @@
-# PS5 File Type 1.3 (31 Dec 2026)
+# PS5 File Type 1.4 (31 Dec 2026)
 
 `filetype.elf` for a jailbroken PS5 (made for firmware 14.20). It reads a file's header, says what the file really is,
 whether its name fits, and what opens or installs it. It also shows whether elfldr, ShadowMount+ and a web explorer are
 running. It only reads files. The only things it writes are `launch.log`, `launch.old.log` and a small `running` mark beside them.
 
 **Ran on a PS5 with firmware 14.20 on 31 Dec 2026:** start test, page, files, folder check and stop (1.1); 1.2 asking, No, Yes and
-replacing 1.1; 1.3 start test, page, file, folder check and stop. Not yet tried on a
-console: the crash report, the hang watchdog ending the program and the 15-minute stop.
+replacing 1.1; 1.3 start test, page, file, folder check and stop. 1.4: start test, replacing 1.3, and its page answers. The first `filetype-icon.elf` got stuck
+while the console loaded its libraries, before any log line; the rebuilt one added the icon in 8 seconds and ended cleanly (firmware 14.20 needs the way through all apps). Not yet tried on a console: the crash report and the hang watchdog ending the program.
 
 ## Use
 
@@ -18,12 +18,26 @@ console: the crash report, the hang watchdog ending the program and the 15-minut
    - UniversalPayloadSender, port 9021, file `filetype.elf`.
 4. A message on the PS5 gives the address. Open `http://127.0.0.1:9797` in the PS5's browser, or
    `http://<PS5 address>:9797` on a PC or phone.
-5. Choose a folder, then a file. "Check all files here" checks a whole folder, 20 seconds at a time, with a Continue button.
+5. Choose a place, a folder, then a file. **Back** goes to the page before, **Up** to the folder above, **Home** to the first page; the path
+   at the top has a link for each folder. "Check all files" checks a whole folder, 20 seconds at a time, with a Continue button.
 
 **It needs nothing but elfldr**, which loads it. Files are chosen on its own page; no web explorer is needed. It only shows whether
 ShadowMount+, PS5 Web File Manager, PS5 File Explorer or websrv run. websrv 0.35 and older does not start on firmware 14.xx (its issue #60).
 
-Anyone on your home network can open the page while it runs and see file names. "Stop this program" ends it.
+Anyone on your home network can open the page while it runs and see file names. "Stop File Type" on the Home page ends it.
+Otherwise it waits in the background (about 4 MB, no work) until the console is switched off or jailbroken anew.
+
+## The icon in the Media bar
+
+1. Once: `powershell -ExecutionPolicy Bypass -File send-filetype.ps1 <PS5 address> -Icon`. `filetype-icon.elf` adds the icon "File Type", says so and ends.
+2. The icon opens the page. **It cannot start `filetype.elf`**: a PS5 icon of this kind only opens an address. So `filetype.elf` has to run already.
+   Let it start by itself after each jailbreak: open Payload Manager, upload `filetype.elf`, and add it to its Autoload list after elfldr.
+   If the icon shows "cannot connect", `filetype.elf` is not running.
+
+`filetype-icon.elf` is a program of its own, so that `filetype.elf` itself still changes nothing. It writes `param.json` and `icon0.png` into
+`/user/app/FTYP09797/sce_sys` and asks the console's own installer to show them, as Payload Manager does for its icon. On a firmware without
+the installer's call for a single app it asks it to go through all apps in `/user/app`, as ShadowMount+ does from firmware 12 on. If the installer
+refuses, both files are taken away again. Sent a second time, it changes nothing. To remove the icon: Options button on it, Delete.
 
 ## Only one copy at a time
 
@@ -40,7 +54,7 @@ force after 25, only if it does not react), and the new one goes on when it is r
 - A crash is logged and shown on the screen, then the program is gone. The system takes back what it held.
 - A watchdog ends it when nothing moves for 30 seconds, for example a drive that does not answer, and says at which step.
 - Limits: 5 s for a request, 20 s to send a page, 10 s to read a folder, 20 s per folder check, 4 MB per page, 2 MB of log per run.
-- Not used for 15 minutes: it ends itself.
+- After rest mode, or when the network was gone, it opens its page's port again by itself.
 - Not in its power: a drive that hangs inside the system can hold the process until the drive answers or is unplugged; and at the
   start the SDK sets the rights of this one process in the kernel, as every payload made with it does.
 
@@ -66,5 +80,5 @@ Send the log along when asking for a fix. It holds file names and the console's 
 ## Building
 
 `./build.sh <zig.exe> <ps5-payload-sdk folder>` in Git Bash, with zig 0.17.1 (ziglang.org) and ps5-payload-sdk v0.50
-(github.com/ps5-payload-dev/sdk). It also runs the tests, among them `tests/test_life.py`, which forces crashes, hangs, lack of memory, a full drive and slow connections. A new file type goes into `identify()` in `src/detect.c`, its advice into
+(github.com/ps5-payload-dev/sdk). The icon's source is `icon/icon0.svg`. The build also runs the tests, among them `tests/test_life.py`, which forces crashes, hangs, lack of memory, a full drive and slow connections. A new file type goes into `identify()` in `src/detect.c`, its advice into
 `src/advice.c`, a sample into `tests/make_samples.py`. Licence: GPLv3 or later, as the SDK.

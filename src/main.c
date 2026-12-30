@@ -18,7 +18,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define VERSION "1.3"
+#define VERSION "1.4"
 #ifndef BUILD_DATE
 #define BUILD_DATE "(no date)"
 #endif
@@ -36,7 +36,6 @@
 #define LIST_MS 10000                         /* reading one folder */
 #define SCAN_MS 20000                         /* "check all files", then a Continue button */
 #define SCAN_LOG 50                           /* files one check may write about in the log */
-#define IDLE_S 900                            /* nobody used it for so long: end */
 
 typedef struct { char *p; size_t n, cap; int full; } sb_t; /* full: 1 = no memory, 2 = page too large */
 static env_t g_env;
@@ -82,52 +81,123 @@ static void env_fresh(int force) {
   env_check(&g_env); env_log(&g_env); g_env_at = t;
 }
 
-static const char CSS[] =
-  "body{background:#10141c;color:#e8ecf3;font:22px/1.45 sans-serif;margin:0;padding:24px 40px}h1{font-size:32px;margin:0 0 4px}h2{font-size:25px;margin:28px 0 8px}"
-  "a{color:#8fc1ff}p{margin:4px 0}.b{display:inline-block;background:#24406b;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;border:0;font:inherit;margin:4px 8px 4px 0}"
-  ".card{background:#1a2130;border-radius:10px;padding:14px 20px;margin:10px 0}.big{font-size:30px;font-weight:bold}.ok{color:#7be0a0}.bad{color:#ff9b8f}.mid{color:#ffd479}.dim{color:#9aa7bb}"
-  "table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 10px;border-bottom:1px solid #2a3447;overflow-wrap:anywhere}input[type=text]{font:inherit;width:60%;padding:9px;border-radius:8px;border:1px solid #4a5a78;background:#0c1018;color:#fff}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px}";
+/* the look: src/look.css, look.js and look.svg are built in */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wc23-extensions"
+static const char CSS[] = {
+#embed "look.css"
+, 0 };
+static const char JS[] = {
+#embed "look.js"
+, 0 };
+static const char SPRITE[] = {
+#embed "look.svg"
+, 0 };
+#pragma clang diagnostic pop
+#define ICON(n) "<svg><use href=\"#i-" n "\"/></svg>"
+#define END_PAGE "</main></div></body></html>"
 
-static void head(sb_t *b, const char *title) {
-  out(b, "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>%s</title><style>", title);
-  put(b, CSS, sizeof CSS - 1);
-  out(b, "</style></head><body>");
+/* `path` NULL = no folder above; it also draws the path as links */
+static void head(sb_t *b, const char *title, const char *path, int home) {
+  out(b, "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>%s</title><link rel=\"stylesheet\" href=\"/look.css?" VERSION "\"></head><body>", title);
+  put(b, SPRITE, sizeof SPRITE - 1);
+  out(b, "<div id=\"prog\"></div><script defer src=\"/look.js?" VERSION "\"></script><div id=\"view\"><header><div class=\"wrap\">");
+  char up[PATHMAX]; snprintf(up, sizeof up, "%s", path ? path : "");
+  char *s = strrchr(up, '/'); int has = s && s[1];
+  if (has) { if (s == up) s++; *s = 0; }
+  out(b, "<a class=\"nav%s\" data-back href=\"", home || !path ? " off" : ""); if (has) { out(b, "/ls?p="); url(b, up); } else out(b, "/"); out(b, "\">" ICON("back") "Back</a>");
+  if (has) { out(b, "<a class=\"nav\" href=\"/ls?p="); url(b, up); out(b, "\">" ICON("up") "Up</a>"); } else out(b, "<span class=\"nav off\">" ICON("up") "Up</span>");
+  out(b, "<a class=\"nav%s\" href=\"/\">" ICON("home") "Home</a><span class=\"logo\">" ICON("logo") "<span>File Type</span></span></div></header><main class=\"wrap\">", home ? " off" : "");
+  if (path) { /* Home > data > homebrew */
+    char part[PATHMAX]; out(b, "<nav class=\"path\"><a href=\"/ls?p=/\">Root</a>");
+    for (const char *p = path[0] == '/' ? path + 1 : path; *p;) {
+      const char *e = strchr(p, '/'); size_t k = e ? (size_t)(e - path) : strlen(path); if (k >= sizeof part) break;
+      memcpy(part, path, k); part[k] = 0;
+      out(b, ICON("go") "<a href=\"%s?p=", e ? "/ls" : "/open"); url(b, part); out(b, "\">"); { const char *n = strrchr(part, '/'); esc(b, n ? n + 1 : part); } out(b, "</a>");
+      if (!e) break; p = e + 1;
+    }
+    out(b, "</nav>");
+  }
 }
 
-static void tool_card(sb_t *b, const tool_t *t, const char *host) {
-  int other = !t->pid && t->port;
-  out(b, "<div class=\"card\"><b>"); esc(b, t->name); out(b, "</b>: <span class=\"%s\">%s</span>", t->pid ? "ok" : other ? "mid" : "bad", t->pid ? "running" : other ? "another program is on its port" : "not running");
-  if (t->pid) {
-    out(b, " &middot; version "); esc(b, t->version[0] ? t->version : "not told by the program");
-    out(b, " &middot; compatible: <span class=\"%s\">%s</span>", t->compat == C_YES ? "ok" : t->compat == C_NO ? "bad" : "mid", t->compat == C_YES ? "yes" : t->compat == C_NO ? "no" : "not certain");
+static void row_icon(sb_t *b, const char *n) { out(b, "<span class=\"ic %s\"><svg><use href=\"#i-%s\"/></svg></span>", n, n); }
+
+static const char *kind_icon(kind_t k) { /* from the real type */
+  switch (k) {
+  case K_FOLDER: return "folder"; case K_FOLDER_APP: return "app";
+  case K_FFPKG: case K_UFS1: case K_EXFAT: case K_FFPFS: case K_FFPFSC: case K_PFSC: case K_DISK: case K_ISO: return "disc";
+  case K_PKG5: case K_PKG4: case K_PKG5L: return "box";
+  case K_PUP: case K_EMPTY: case K_ZEROS: return "stop";
+  case K_SELF_EXE: case K_SELF_LIB: case K_SELF_OTHER: case K_ELF_PAYLOAD: case K_ELF_OTHER: case K_ELF_LINUX: case K_EXE: case K_CLASS: return "chip";
+  case K_ZIP: case K_JAR: case K_APK: case K_RAR: case K_7Z: case K_GZ: case K_TARGZ: case K_TAR: case K_ZST: case K_XZ: case K_BZ2: case K_LZ4: return "zip";
+  case K_PNG: case K_JPG: case K_GIF: case K_BMP: case K_WEBP: case K_DDS: case K_AT9: case K_WAV: case K_OGG: case K_MP3: case K_MP4: case K_MKV: case K_RIFF: return "pic";
+  case K_UNKNOWN: return "file"; default: return "doc";
   }
+}
+static const char *name_icon(const char *name) { /* only a guess from the ending, for a folder that was not checked */
+  static const struct { const char *ext, *icon; } t[] = {
+    {"ffpkg", "disc"}, {"exfat", "disc"}, {"ffpfs", "disc"}, {"ffpfsc", "disc"}, {"iso", "disc"}, {"img", "disc"}, {"pkg", "box"}, {"fpkg", "box"},
+    {"elf", "chip"}, {"bin", "chip"}, {"self", "chip"}, {"prx", "chip"}, {"sprx", "chip"}, {"so", "chip"}, {"exe", "chip"}, {"dll", "chip"},
+    {"zip", "zip"}, {"rar", "zip"}, {"7z", "zip"}, {"gz", "zip"}, {"tgz", "zip"}, {"tar", "zip"}, {"zst", "zip"}, {"xz", "zip"}, {"bz2", "zip"}, {"lz4", "zip"}, {"jar", "zip"}, {"apk", "zip"},
+    {"png", "pic"}, {"jpg", "pic"}, {"jpeg", "pic"}, {"gif", "pic"}, {"webp", "pic"}, {"dds", "pic"}, {"at9", "pic"}, {"wav", "pic"}, {"ogg", "pic"}, {"mp3", "pic"}, {"mp4", "pic"}, {"mkv", "pic"},
+    {"txt", "doc"}, {"log", "doc"}, {"ini", "doc"}, {"json", "doc"}, {"xml", "doc"}, {"sfo", "doc"}, {"js", "doc"}, {"lua", "doc"}, {"md", "doc"}, {"html", "doc"}, {"css", "doc"}, {"cfg", "doc"}, {"lst", "doc"}, {"pdf", "doc"} };
+  const char *d = strrchr(name, '.'); char x[8]; size_t n = 0;
+  if (d) for (d++; *d; d++) { if (n + 1 >= sizeof x) return "file"; x[n++] = (char)tolower((unsigned char)*d); }
+  x[n] = 0;
+  for (size_t i = 0; i < sizeof t / sizeof *t; i++) if (!strcmp(x, t[i].ext)) return t[i].icon;
+  return "file";
+}
+
+static void tool_row(sb_t *b, const tool_t *t, const char *host) {
+  int other = !t->pid && t->port;
+  out(b, "<div class=\"row\"><span class=\"dot %s\"></span><span class=\"tx\"><span class=\"nm\">", t->pid ? t->compat == C_NO ? "bad" : "ok" : other ? "mid" : ""); esc(b, t->name);
+  if (t->pid && t->version[0]) { out(b, " "); esc(b, t->version); }
+  out(b, "</span><small>%s", t->pid ? "Running" : other ? "Another program is on its port" : "Not running");
   if (t->port) out(b, " &middot; port %d", t->port);
   if (t->pid > 0) out(b, " &middot; process %d", t->pid);
-  if (host && t->pid && t->port) { out(b, " &middot; <a href=\"http://"); esc(b, host); out(b, ":%d/\">open it</a>", t->port); }
-  out(b, "<p class=\"dim\">"); esc(b, t->note); out(b, "</p></div>");
+  if (t->note[0]) { out(b, "<br>"); esc(b, t->note); }
+  out(b, "</small></span>");
+  if (t->pid) out(b, "<span class=\"chip %s\">%s</span>", t->compat == C_YES ? "ok" : t->compat == C_NO ? "bad" : "mid", t->compat == C_YES ? "Compatible" : t->compat == C_NO ? "Not compatible" : "Not certain");
+  if (host && t->pid && t->port) { out(b, "<a class=\"b\" href=\"http://"); esc(b, host); out(b, ":%d/\">Open</a>", t->port); }
+  out(b, "</div>");
 }
 
 static void path_form(sb_t *b) {
-  out(b, "<form action=\"/check\" method=\"get\"><input type=\"text\" name=\"p\" placeholder=\"or paste a path, e.g. /data/homebrew/game.ffpkg\"> <button class=\"b\">Check</button></form>");
+  out(b, "<form class=\"find\" action=\"/check\" method=\"get\"><input type=\"text\" name=\"p\" aria-label=\"Path of a file\" placeholder=\"Path of a file, e.g. /data/homebrew/game.ffpkg\"><button class=\"b\">" ICON("scan") "Check</button></form>");
+}
+
+static void place(sb_t *b, const char *path, const char *name, const char *icon) {
+  out(b, "<a class=\"place\" href=\"/ls?p="); url(b, path); out(b, "\">"); row_icon(b, icon); out(b, "<span><b>%s</b><small>", name); esc(b, path); out(b, "</small></span></a>");
 }
 
 static void page_home(sb_t *b, const char *host) {
-  static const char *const roots[] = {"/data", "/data/homebrew", "/mnt/usb0", "/mnt/usb1", "/mnt/usb2", "/mnt/usb3", "/mnt/usb4", "/mnt/usb5", "/mnt/usb6", "/mnt/usb7", "/mnt/ext0", "/mnt/ext1", "/user/data", 0};
-  char fw[24]; struct stat st; const char *extra = getenv("FILETYPE_ROOT");
+  char fw[24], p[32], name[32]; struct stat st; const char *extra = getenv("FILETYPE_ROOT"); int usb = 0;
   env_fresh(0);
-  head(b, "PS5 File Type");
-  out(b, "<h1>PS5 File Type</h1><p class=\"dim\">Version " VERSION " &middot; firmware %s</p><h2>Choose a folder</h2>", fw_text(g_env.fw, fw, sizeof fw));
-  if (extra) { out(b, "<a class=\"b\" href=\"/ls?p="); url(b, extra); out(b, "\">"); esc(b, extra); out(b, "</a>"); }
-  for (int i = 0; roots[i]; i++) if (!stat(roots[i], &st) && S_ISDIR(st.st_mode)) { out(b, "<a class=\"b\" href=\"/ls?p="); url(b, roots[i]); out(b, "\">%s</a>", roots[i]); }
-  path_form(b);
-  out(b, "<h2>What is running</h2>");
-  if (g_logerr) out(b, "<p class=\"bad\">launch.log cannot be written: %s</p>", strerror(g_logerr));
-  if (!g_env.procs_ok) out(b, "<p class=\"bad\">The list of processes could not be read; only ports were checked.</p>");
-  tool_card(b, &g_env.elfldr, NULL); tool_card(b, &g_env.sm, host);
-  for (int i = 0; i < g_env.nweb; i++) tool_card(b, &g_env.web[i], host);
-  if (!g_env.nweb) out(b, "<div class=\"card\"><b>Web explorer</b>: <span class=\"mid\">none running</span><p class=\"dim\">Not needed: files are chosen on this page. Looked for PS5 Web File Manager, PS5 File Explorer and websrv.%s</p></div>", g_env.fw >= 0x14000000 ? " websrv 0.35 and older does not start on firmware 14.xx." : "");
-  if (g_env.others[0]) { out(b, "<p class=\"dim\">Payloads seen: "); esc(b, g_env.others); out(b, "</p>"); }
-  out(b, "<p><a class=\"b\" href=\"/status\">Check again</a><a class=\"b\" href=\"/log\">Show launch.log</a></p><form method=\"post\" action=\"/quit\"><button class=\"b\">Stop this program</button></form></body></html>");
+  head(b, "PS5 File Type", NULL, 1);
+  out(b, "<h1 class=\"hi\">What is this file, really?</h1><p class=\"dim\">Choose a place, then a file. You see its real type and what opens it.</p><h2>Places</h2><div class=\"grid\">");
+  if (extra) place(b, extra, "Test folder", "folder");
+  if (!stat("/data/homebrew", &st) && S_ISDIR(st.st_mode)) place(b, "/data/homebrew", "Homebrew", "app");
+  if (!stat("/data", &st) && S_ISDIR(st.st_mode)) place(b, "/data", "Internal storage", "drive");
+  for (int i = 0; i < 10; i++) { /* the console always has these folders; only the ones with a drive are shown */
+    snprintf(p, sizeof p, i < 8 ? "/mnt/usb%d" : "/mnt/ext%d", i < 8 ? i : i - 8);
+    step("looking for a drive at %s", p);
+    if (!plat_mounted(p)) continue;
+    snprintf(name, sizeof name, i < 8 ? "USB drive %d" : "Extended storage %d", i < 8 ? i + 1 : i - 7); place(b, p, name, "usb"); usb++;
+  }
+  place(b, "/", "Root", "drive");
+  out(b, "</div>");
+  if (!usb) out(b, "<p class=\"dim\">No USB drive found. Plug one in and choose Refresh.</p>");
+  out(b, "<h2>Or type a path</h2>"); path_form(b);
+  out(b, "<h2>Programs on this console</h2>");
+  if (g_logerr) out(b, "<p class=\"note\">launch.log cannot be written: %s</p>", strerror(g_logerr));
+  if (!g_env.procs_ok) out(b, "<p class=\"note\">The list of processes could not be read; only ports were checked.</p>");
+  out(b, "<div class=\"list\">");
+  tool_row(b, &g_env.elfldr, NULL); tool_row(b, &g_env.sm, host);
+  for (int i = 0; i < g_env.nweb; i++) tool_row(b, &g_env.web[i], host);
+  if (!g_env.nweb) out(b, "<div class=\"row\"><span class=\"dot\"></span><span class=\"tx\"><span class=\"nm\">Web explorer</span><small>None running. Not needed: files are chosen on this page. Looked for PS5 Web File Manager, PS5 File Explorer and websrv.%s</small></span></div>", g_env.fw >= 0x14000000 ? " websrv 0.35 and older does not start on firmware 14.xx." : "");
+  out(b, "</div>");
+  if (g_env.others[0]) { out(b, "<details><summary>All payload processes</summary>"); esc(b, g_env.others); out(b, "</details>"); }
+  out(b, "<div class=\"acts\"><a class=\"b\" href=\"/status\">" ICON("again") "Refresh</a><a class=\"b\" href=\"/log\">" ICON("doc") "Show log</a><form method=\"post\" action=\"/quit\"><button class=\"b\">" ICON("off") "Stop File Type</button></form></div><p class=\"dim\">Version " VERSION " &middot; firmware %s</p>" END_PAGE, fw_text(g_env.fw, fw, sizeof fw));
 }
 
 typedef struct { char *name; int dir; uint64_t size; } ent_t;
@@ -146,11 +216,11 @@ static int list(const char *path, ent_t **res, int *cut) {
   g_files++;
   while ((e = readdir(d))) {
     char f[PATHMAX + 300]; struct stat st;
-    if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+    if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || (!path[1] && !strcmp(e->d_name, "dev"))) continue;
     if (n >= 3000) { *cut = 1; break; }
     if (plat_ms() > end) { *cut = 2; break; }
     beat();
-    snprintf(f, sizeof f, "%s/%s", path, e->d_name);
+    snprintf(f, sizeof f, "%s/%s", path[1] ? path : "", e->d_name);
     if (stat(f, &st) || !(S_ISDIR(st.st_mode) || S_ISREG(st.st_mode))) continue;
     if (n == cap) { int c = cap ? cap * 2 : 64; ent_t *q = mem_grow(v, (size_t)c * sizeof *v); if (!q) { *cut = 3; break; } v = q; cap = c; }
     if (!(v[n].name = mem_dup(e->d_name))) { *cut = 3; break; }
@@ -171,13 +241,6 @@ static const char *join(char *f, size_t cap, const char *dir, const char *name) 
   size_t k = strlen(dir); snprintf(f, cap, "%s%s%s", dir, k && dir[k - 1] == '/' ? "" : "/", name); return f;
 }
 
-static void up_link(sb_t *b, const char *path) {
-  char up[PATHMAX]; snprintf(up, sizeof up, "%s", path);
-  char *s = strrchr(up, '/');
-  out(b, "<p><a class=\"b\" href=\"/\">Start page</a>");
-  if (s && s[1]) { if (s == up) s++; *s = 0; out(b, "<a class=\"b\" href=\"/ls?p="); url(b, up); out(b, "\">Folder above</a>"); }
-}
-
 static void log_result(const char *path, const result_t *r, const char *adv) {
   int fit = detect_ext_fits(path, r); char a[700];
   log_line("RESULT %s | %s | proof: %s | name fits: %s | %llu bytes", path, r->name, r->evidence, fit == 1 ? "yes" : fit == 0 ? "NO" : "not judged", (unsigned long long)r->size);
@@ -189,49 +252,53 @@ static void log_result(const char *path, const result_t *r, const char *adv) {
 /* scan = also find the real type of every file, from entry `from` on, as far as the time allows */
 static void page_folder(sb_t *b, const char *path, int scan, int from) {
   ent_t *v; int cut, n = list(path, &v, &cut), err = errno, wrong = 0, told = 0, done = 0, i; char f[PATHMAX + 300], sz[32];
-  head(b, "PS5 File Type - folder");
-  out(b, "<h1>"); esc(b, path); out(b, "</h1>");
-  up_link(b, path);
-  if (n < 0) { log_line("ERROR folder %s: %s", path, strerror(err)); out(b, "</p><p class=\"bad\">The folder could not be opened: %s</p></body></html>", strerror(err)); step("waiting for the browser"); return; }
-  if (!scan) { out(b, "<a class=\"b\" href=\"/scan?p="); url(b, path); out(b, "\">Check all files here</a>"); }
-  out(b, "</p>");
+  head(b, "PS5 File Type - folder", path, 0);
+  out(b, "<div class=\"top\"><div><h1>"); esc(b, path[1] ? path_base(path) : "Root"); out(b, "</h1>");
+  if (n < 0) { log_line("ERROR folder %s: %s", path, strerror(err)); out(b, "</div></div><p class=\"note\">The folder could not be opened: %s</p>" END_PAGE, strerror(err)); step("waiting for the browser"); return; }
+  int dirs = 0; for (i = 0; i < n; i++) dirs += v[i].dir;
+  out(b, "<p class=\"dim\">%d folder%s, %d file%s</p></div>", dirs, dirs == 1 ? "" : "s", n - dirs, n - dirs == 1 ? "" : "s");
+  if (!scan && n > dirs) { out(b, "<a class=\"b main\" href=\"/scan?p="); url(b, path); out(b, "\">" ICON("scan") "Check all files</a>"); }
+  out(b, "</div>");
   result_t fr;
-  if (!detect_path(path, &fr) && fr.kind == K_FOLDER_APP) { out(b, "<div class=\"card\"><b>This folder is an app: </b>"); esc(b, fr.name); out(b, " &middot; <a href=\"/check?p="); url(b, path); out(b, "\">what to do with it</a></div>"); }
+  if (!detect_path(path, &fr) && fr.kind == K_FOLDER_APP) { out(b, "<a class=\"card hero\" href=\"/check?p="); url(b, path); out(b, "\">"); row_icon(b, "app"); out(b, "<span class=\"tx\"><span class=\"nm\">This folder is an app</span><small>"); esc(b, fr.name); out(b, " &middot; see what to do with it</small></span>" ICON("go") "</a>"); }
   if (!scan || from < 0 || from >= n) from = 0;
   if (scan) { log_line("SCAN %s: %d entries, from number %d", path, n, from + 1); g_sync = 0; } /* one flush at the end */
   long long end = plat_ms() + plat_tune("FT_SCAN", SCAN_MS);
-  out(b, "<table><tr><th>Name</th><th>Size</th>%s</tr>", scan ? "<th>Real type</th>" : "");
+  if (cut == 1) out(b, "<p class=\"note\">Only the first 3000 entries are shown.</p>");
+  if (cut == 2) out(b, "<p class=\"note\">The drive is slow: only the entries read within %d seconds are shown.</p>", LIST_MS / 1000);
+  if (cut == 3) out(b, "<p class=\"note\">Not enough memory for the whole folder.</p>");
+  out(b, "<div class=\"list\">");
   for (i = from; i < n && !b->full && !(scan && i > from && (g_stop || plat_ms() > end)); i++) {
     join(f, sizeof f, path, v[i].name); size_text(v[i].size, sz, sizeof sz);
-    out(b, "<tr><td><a href=\"%s?p=", v[i].dir ? "/ls" : "/check"); url(b, f); out(b, "\">"); esc(b, v[i].name); out(b, "%s</a></td><td>%s</td>", v[i].dir ? "/" : "", v[i].dir ? "folder" : sz);
-    if (scan && v[i].dir) out(b, "<td></td>");
-    else if (scan) {
-      result_t r; step("checking %s", f); plat_test_hook(f); int e = detect_path(f, &r); done++;
-      if (e) { out(b, "<td class=\"bad\">%s</td>", strerror(e)); if (told++ < SCAN_LOG) log_line("ERROR %s: %s", f, strerror(e)); }
+    result_t r; int e = 0, bad = 0, seen = 0;
+    if (scan && !v[i].dir) {
+      step("checking %s", f); plat_test_hook(f); e = detect_path(f, &r); done++; seen = 1;
+      if (e) { if (told++ < SCAN_LOG) log_line("ERROR %s: %s", f, strerror(e)); }
       else {
-        int bad = detect_ext_fits(f, &r) == 0; wrong += bad;
+        bad = detect_ext_fits(f, &r) == 0; wrong += bad;
         if ((bad || r.warn[0] || r.kind == K_UNKNOWN) && told++ < SCAN_LOG) log_line("  %s | %s | name fits: %s | first bytes: %.48s", f, r.name, bad ? "NO" : "not judged", r.first);
-        out(b, "<td class=\"%s\">", bad || r.warn[0] ? "mid" : ""); esc(b, r.name); out(b, "%s%s</td>", bad ? " &middot; does not fit the name" : "", r.warn[0] ? " &middot; see its page" : "");
       }
       plat_sleep_ms(3); /* leaves the drive to the rest of the console */
     }
-    out(b, "</tr>");
+    out(b, "<a class=\"row\" href=\"%s?p=", v[i].dir ? "/ls" : "/check"); url(b, f); out(b, "\">");
+    row_icon(b, v[i].dir ? "folder" : seen ? e ? "stop" : kind_icon(r.kind) : name_icon(v[i].name));
+    out(b, "<span class=\"tx\"><span class=\"nm\">"); esc(b, v[i].name); out(b, "</span>");
+    if (seen && e) out(b, "<small class=\"bad\">%s</small>", strerror(e));
+    else if (seen) { out(b, "<small class=\"%s\">", bad || r.warn[0] ? "mid" : ""); esc(b, r.name); out(b, "%s%s</small>", bad ? " &middot; does not fit the name" : "", r.warn[0] ? " &middot; see its page" : ""); }
+    out(b, "</span><span class=\"sz\">%s</span><svg class=\"go\"><use href=\"#i-go\"/></svg></a>", v[i].dir ? "" : sz);
   }
-  out(b, "</table>");
+  if (!n && !cut) out(b, "<p class=\"empty\">This folder is empty.</p>");
+  out(b, "</div>");
   for (int k = 0; k < n; k++) mem_free(v[k].name);
   mem_free(v);
-  if (!n && !cut) out(b, "<p class=\"dim\">The folder is empty.</p>");
-  if (cut == 1) out(b, "<p class=\"mid\">Only the first 3000 entries are shown.</p>");
-  if (cut == 2) out(b, "<p class=\"mid\">The drive is slow: only the entries read within %d seconds are shown.</p>", LIST_MS / 1000);
-  if (cut == 3) out(b, "<p class=\"bad\">Not enough memory for the whole folder.</p>");
   if (cut) log_line("WARN folder %s not complete: %s", path, cut == 1 ? "more than 3000 entries" : cut == 2 ? "the drive is slow" : "not enough memory");
   if (scan) {
     log_line("SCAN END %s: entries %d to %d of %d, %d files checked, %d names that do not fit, %d not listed here", path, n ? from + 1 : 0, i, n, done, wrong, told > SCAN_LOG ? told - SCAN_LOG : 0);
     g_sync = 1; log_flush();
-    out(b, "<p>Entries %d to %d of %d. %d file name%s with the wrong ending.</p>", n ? from + 1 : 0, i, n, wrong, wrong == 1 ? "" : "s");
-    if (i < n) { out(b, "<p><a class=\"b\" href=\"/scan?from=%d&amp;p=", i); url(b, path); out(b, "\">Continue</a></p>"); }
+    out(b, "<p class=\"dim\">Entries %d to %d of %d. %d file name%s with the wrong ending.</p>", n ? from + 1 : 0, i, n, wrong, wrong == 1 ? "" : "s");
+    if (i < n) { out(b, "<div class=\"acts\"><a class=\"b main\" href=\"/scan?from=%d&amp;p=", i); url(b, path); out(b, "\">Continue" ICON("go") "</a></div>"); }
   }
-  out(b, "</body></html>");
+  out(b, END_PAGE);
   step("waiting for the browser");
 }
 
@@ -254,22 +321,24 @@ static void suggest(sb_t *b, const result_t *r) { /* first fitting extension */
 static void page_check(sb_t *b, const char *path) {
   static result_t r; static char adv[2400]; char sz[32];
   int e = check(path, &r, adv, sizeof adv);
-  head(b, "PS5 File Type - result");
-  out(b, "<h1>"); esc(b, path_base(path)); out(b, "</h1><p class=\"dim\">"); esc(b, path); out(b, "</p>");
-  if (e) out(b, "<div class=\"card\"><p class=\"big bad\">Could not be read</p><p>%s</p></div>", e == EINVAL ? "Not a normal file or folder." : strerror(e));
+  head(b, "PS5 File Type - result", path, 0);
+  out(b, "<h1>"); esc(b, path_base(path)); out(b, "</h1>");
+  if (e) { out(b, "<div class=\"card hero\">"); row_icon(b, "stop"); out(b, "<div><div class=\"big bad\">Could not be read</div><p>%s</p></div></div>", e == EINVAL ? "Not a normal file or folder." : strerror(e)); }
   else {
     int fit = detect_ext_fits(path, &r); size_text(r.size, sz, sizeof sz);
-    out(b, "<div class=\"card\"><p class=\"big\">"); esc(b, r.name); out(b, "</p>");
-    if (fit == 1) out(b, "<p class=\"ok\">The file name's ending fits.</p>");
-    if (fit == 0) { out(b, "<p class=\"bad\">The file name's ending does not fit. It should be ."); suggest(b, &r); out(b, "</p>"); }
-    if (r.by_name) out(b, "<p class=\"mid\">This rests on the name only.</p>");
-    lines(b, "bad", r.warn);
-    if (r.size) out(b, "<p>Size: %s</p>", sz);
-    lines(b, "", r.detail);
-    out(b, "<p class=\"dim\">Proof: "); esc(b, r.evidence); out(b, "</p></div><h2>What to open it with</h2><div class=\"card\">");
-    lines(b, "", adv); out(b, "</div>");
+    out(b, "<div class=\"card\"><div class=\"hero\">"); row_icon(b, kind_icon(r.kind)); out(b, "<div><div class=\"dim\">Real type</div><div class=\"big\">"); esc(b, r.name); out(b, "</div>");
+    if (r.size) out(b, "<span class=\"chip\">%s</span>", sz);
+    if (fit == 1) out(b, "<span class=\"chip ok\">The name fits</span>");
+    if (fit == 0) { out(b, "<span class=\"chip bad\">Wrong ending: should be ."); suggest(b, &r); out(b, "</span>"); }
+    if (r.by_name) out(b, "<span class=\"chip mid\">Known by its name only</span>");
+    out(b, "</div></div>");
+    if (r.warn[0]) { out(b, "<div class=\"proof\">"); lines(b, "mid", r.warn); out(b, "</div>"); }
+    if (r.detail[0]) { out(b, "<div class=\"proof\">"); lines(b, "", r.detail); out(b, "</div>"); }
+    out(b, "<div class=\"proof\">Proof: "); esc(b, r.evidence); out(b, "</div></div><h2>What to open it with</h2><div class=\"card advice\">");
+    char *nl = strchr(adv, '\n'); if (nl) { *nl = 0; lines(b, "first", adv); *nl = '\n'; lines(b, "", nl + 1); } else lines(b, "first", adv);
+    out(b, "</div>");
   }
-  up_link(b, path); out(b, "</p>"); path_form(b); out(b, "</body></html>");
+  out(b, "<h2>Check another file</h2>"); path_form(b); out(b, END_PAGE);
 }
 
 /* the same as text, for a script on the PC */
@@ -285,10 +354,10 @@ static void text_check(sb_t *b, const char *path) {
 
 static void page_log(sb_t *b) {
   FILE *f = g_logpath[0] ? fopen(g_logpath, "rb") : NULL; static char t[65537];
-  head(b, "PS5 File Type - launch.log");
-  out(b, "<h1>launch.log</h1><p class=\"dim\">"); esc(b, g_logpath[0] ? g_logpath : "no log file could be made"); out(b, "</p><p><a class=\"b\" href=\"/\">Start page</a></p><pre>");
+  head(b, "PS5 File Type - launch.log", "", 0);
+  out(b, "<h1>Log</h1><p class=\"dim\">"); esc(b, g_logpath[0] ? g_logpath : "no log file could be made"); out(b, "</p><div class=\"card\"><pre>");
   if (f) { g_files++; fseek(f, 0, SEEK_END); long n = ftell(f), o = n > 65536 ? n - 65536 : 0; fseek(f, o, SEEK_SET); size_t k = fread(t, 1, 65536, f); t[k] = 0; fclose(f); g_files--; esc(b, t); }
-  out(b, "</pre></body></html>");
+  out(b, "</pre></div>" END_PAGE);
 }
 
 static int hexv(int c) { return c >= '0' && c <= '9' ? c - '0' : (c | 32) >= 'a' && (c | 32) <= 'f' ? (c | 32) - 'a' + 10 : -1; }
@@ -346,7 +415,7 @@ static int send_all(sock_t s, const char *p, size_t n, long long end) { /* 0 = a
 
 /* 1 = somebody really used the page (keeps the program awake) */
 static int serve(sock_t c) {
-  static char q[8192], ua_seen[160]; size_t n = 0; char host[128], ua[160], path[PATHMAX], hd[300]; sb_t *b = &g_page;
+  static char q[8192], ua_seen[160]; size_t n = 0; char host[128], ua[160], path[PATHMAX], hd[640]; sb_t *b = &g_page;
   const char *type = "text/html; charset=utf-8", *status = "200 OK", *body; int log404 = 0;
   if (plat_nonblock(c)) return 0;
   q[0] = 0;
@@ -368,42 +437,45 @@ static int serve(sock_t c) {
   int from = get_from(qs), ping = 0, withp = get_p(qs, path, sizeof path);
   char hn[128]; snprintf(hn, sizeof hn, "%s", host); char *col = strchr(hn, ':'); if (col) *col = 0;
 
+  const char *file = !strcmp(t, "/look.css") ? CSS : !strcmp(t, "/look.js") ? JS : NULL; struct stat os;
   if (!host_ok(host)) { status = "403 Forbidden"; out(b, "Open this page by the console's IP address."); type = "text/plain"; }
+  else if (file) type = file == CSS ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8";
   else if (g_key[0]) { /* asking: nothing but the question is served */
     char want[40]; snprintf(want, sizeof want, "k=%s", g_key);
     int yes = !strcmp(t, "/yes"), no = !strcmp(t, "/no");
     if (!strcmp(t, "/ping")) { type = "text/plain"; out(b, "filetype-ask " VERSION); ping = 1; }
     else if (post && (yes || no) && qs && !strcmp(qs, want)) {
       g_answer = yes ? 1 : -1;
-      head(b, "PS5 File Type"); out(b, yes ? "<h1>Replacing the running copy</h1><p>It is being stopped. This can take up to half a minute; then the new one is on <a href=\"http://" : "<h1>Nothing changed</h1><p>The running copy stays: <a href=\"http://");
-      esc(b, hn); out(b, ":%d/\">its page</a>.</p></body></html>", PORT);
+      head(b, "PS5 File Type", NULL, 1); out(b, yes ? "<h1>Replacing the running copy</h1><p>It is being stopped. This can take up to half a minute; then the new one is on <a href=\"http://" : "<h1>Nothing changed</h1><p>The running copy stays: <a href=\"http://");
+      esc(b, hn); out(b, ":%d/\">its page</a>.</p>" END_PAGE, PORT);
     } else if (post) status = "403 Forbidden";
     else {
-      head(b, "PS5 File Type - already running"); out(b, "<h1>Already running</h1><div class=\"card\">"); lines(b, "", g_question);
-      out(b, "</div><form method=\"post\" action=\"/yes?k=%s\"><button class=\"b\">Yes, stop it and start this one</button></form><form method=\"post\" action=\"/no?k=%s\"><button class=\"b\">No, keep the running one</button></form></body></html>", g_key, g_key);
+      head(b, "PS5 File Type - already running", NULL, 1); out(b, "<h1>Already running</h1><div class=\"card\">"); lines(b, "", g_question);
+      out(b, "</div><div class=\"acts\"><form method=\"post\" action=\"/yes?k=%s\"><button class=\"b main\">Yes, stop it and start this one</button></form><form method=\"post\" action=\"/no?k=%s\"><button class=\"b\">No, keep the running one</button></form></div>" END_PAGE, g_key, g_key);
     }
   }
-  else if (post && !strcmp(t, "/quit")) { g_quit = 1; head(b, "Stopped"); out(b, "<h1>PS5 File Type has stopped</h1><p>Send filetype.elf again to use it.</p></body></html>"); }
+  else if (post && !strcmp(t, "/quit")) { g_quit = 1; head(b, "Stopped", NULL, 1); out(b, "<h1>PS5 File Type has stopped</h1><p>Start filetype.elf again to use it: with Payload Manager, or send it from the PC.</p>" END_PAGE); }
   else if (post) { status = "405 Method Not Allowed"; }
   else if (!strcmp(t, "/")) page_home(b, hn);
   else if (!strcmp(t, "/status")) { env_fresh(1); page_home(b, hn); }
   else if (!strcmp(t, "/log")) page_log(b);
   else if (!strcmp(t, "/ping")) { type = "text/plain"; out(b, "filetype " VERSION); ping = 1; }
+  else if (withp && !strcmp(t, "/open")) { if (!stat(path, &os) && S_ISDIR(os.st_mode)) page_folder(b, path, 0, 0); else page_check(b, path); }
   else if (withp && !strcmp(t, "/ls")) page_folder(b, path, 0, 0);
   else if (withp && !strcmp(t, "/scan")) page_folder(b, path, 1, from);
   else if (withp && !strcmp(t, "/check")) page_check(b, path);
   else if (withp && !strcmp(t, "/check.txt")) { type = "text/plain; charset=utf-8"; text_check(b, path); }
-  else { status = "404 Not Found"; log404 = strcmp(t, "/favicon.ico") != 0; head(b, "Not found"); out(b, "<h1>Not found</h1><p>A path has to start with / and must not be a device.</p><p><a class=\"b\" href=\"/\">Start page</a></p></body></html>"); }
+  else { status = "404 Not Found"; log404 = strcmp(t, "/favicon.ico") != 0; head(b, "Not found", "", 0); out(b, "<h1>Not found</h1><p>A path has to start with / and must not be a device.</p>" END_PAGE); }
   if (log404) log_line("WARN asked for something that does not exist: %s", t);
   if (b->full) { /* a clear message in place of half a page */
     int why = b->full; drop(b); status = "507 Insufficient Storage"; type = "text/plain; charset=utf-8";
     log_line("WARN page %s not shown: %s", t, why == 2 ? "it would be larger than 4 MB" : "not enough memory");
-    b->full = why; body = (why == 2 ? "This folder's page would be larger than 4 MB. Paste the file's path on the start page instead." : "Not enough memory for this page. Go back and try a smaller folder.");
+    b->full = why; body = (why == 2 ? "This folder's page would be larger than 4 MB. Type the file's path on the Home page instead." : "Not enough memory for this page. Go back and try a smaller folder.");
   }
-  else body = b->p ? b->p : "";
+  else body = file && status[0] == '2' ? file : b->p ? b->p : "";
   size_t bn = strlen(body);
   step("sending a page");
-  int k = snprintf(hd, sizeof hd, "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %u\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n", status, type, (unsigned)bn);
+  int k = snprintf(hd, sizeof hd, "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %u\r\nCache-Control: %s\r\nContent-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n", status, type, (unsigned)bn, body == file && qs ? "max-age=86400" : "no-store");
   long long end = plat_ms() + SEND_MS;
   if (send_all(c, hd, (size_t)k, end) || send_all(c, body, bn, end)) log_line("WARN the browser did not take the page %s", t);
   drop(b);
@@ -536,16 +608,22 @@ static int run(const char **why, const char **screen) {
   plat_notify(m);
   g_echo = 0;
   step("waiting for the browser");
-  long long used = plat_ms(), idle = plat_tune("FT_IDLE", IDLE_S) * 1000LL; int fails = 0, code = 0;
-  for (;;) { /* comes round at least once a second */
+  int fails = 0, code = 0; time_t was = time(NULL);
+  for (;;) { /* waits in the background, so the icon in Media always finds it; comes round once a second */
     beat();
     if (g_quit) { *why = "stopped from the page"; *screen = "PS5 File Type has stopped"; break; }
     if (g_stop) { *why = "stopped from outside"; break; }
-    if (plat_ms() - used > idle) { *why = "nobody used it for 15 minutes"; *screen = "PS5 File Type has stopped: not used for 15 minutes"; break; }
-    if (fails > 20) { *why = "the network stopped answering (rest mode?)"; *screen = "PS5 File Type ended: the network stopped answering"; code = 1; break; }
+    time_t now = time(NULL); int slept = now - was > plat_tune("FT_SLEPT", 45); was = now;
+    if (slept || fails > 5) { /* back from rest mode, or the network broke: open the port anew */
+      log_line("the network is opened again: %s", slept ? "the console was in rest mode, or its clock was changed" : "it did not answer");
+      step("opening the page's port again");
+      sock_close(s); g_socks--; s = open_port(PORT, 20); fails = 0; was = time(NULL);
+      if (s == BAD_SOCK) { *why = "the network did not come back"; *screen = "PS5 File Type ended: the network did not come back.\nStart it again."; return 1; }
+      step("waiting for the browser");
+    }
     int u = turn(s);
     if (u >= 0) fails = 0;
-    if (u > 0) used = plat_ms();
+    if (u > 0) was = time(NULL);
     if (u < 0) { if (!fails++) log_line("ERROR waiting for the browser: %s", strerror(errno)); plat_sleep_ms(500); }
   }
   sock_close(s); g_socks--;

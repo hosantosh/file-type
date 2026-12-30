@@ -30,6 +30,7 @@ void plat_crash_handlers(void);
 int plat_connect(int port, int ms, sock_t *out); /* 127.0.0.1; 0 = connected */
 void plat_sync(int fd);
 long plat_write(int fd, const char *p, size_t n);
+int plat_mounted(const char *path);           /* a drive is there, not only its empty folder */
 int plat_mkdir(const char *p);
 void plat_sleep_ms(int ms);
 long long plat_ms(void);                      /* a clock that only goes forward */

@@ -20,7 +20,6 @@ int main(void) {
   static proc_t p[512]; static char m[200]; char t[120] = ""; int n, me = 0;
   setvbuf(stdout, NULL, _IONBF, 0);
   life_start("PS5 File Type start test, built " BUILD_DATE);
-  log_mark();
   plat_name_self("filetype-test.elf");
   res("log file", g_logpath[0] && !g_logerr, g_logpath);
 
