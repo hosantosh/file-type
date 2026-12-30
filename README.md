@@ -1,26 +1,40 @@
-# PS5 File Type 1.0 (30 Dec 2026)
+# PS5 File Type 1.1 (30 Dec 2026)
 
 `filetype.elf` for a jailbroken PS5 (made for firmware 14.20). It reads a file's header, says what the file really is,
 whether its name fits, and what opens or installs it. It also shows whether elfldr, ShadowMount+ and a web explorer are
-running. It only reads files. The only things it writes are `launch.log` and a small `running` mark beside it.
+running. It only reads files. The only things it writes are `launch.log`, `launch.old.log` and a small `running` mark beside them.
 
-**Not yet run on a console.** The detector and the pages were tested on a PC.
+**Run on a PS5 with firmware 14.20 on 31 Dec 2026:** start test, page, files, folder check and stop all worked. Not yet tried on a
+console: the crash report, the hang watchdog ending the program, the 15-minute stop, and starting it from websrv.
 
 ## Use
 
 1. Jailbreak as usual, so that elfldr runs.
-2. Send the ELF, either way:
+2. The first time, send the start test: `powershell -ExecutionPolicy Bypass -File send-filetype.ps1 <PS5 address> -Test`. It opens no
+   page, takes about 4 seconds, shows "all 8 checks passed" on the PS5 and ends. Go on only if it passed. Close games before.
+3. Send the ELF, either way:
    - `powershell -ExecutionPolicy Bypass -File send-filetype.ps1 <PS5 address>` (keeps `launch-pc.log` on the PC), or
    - UniversalPayloadSender, port 9021, file `FileType\filetype.elf`.
-3. A message on the PS5 gives the address. Open `http://127.0.0.1:9797` in the PS5's browser, or
+4. A message on the PS5 gives the address. Open `http://127.0.0.1:9797` in the PS5's browser, or
    `http://<PS5 address>:9797` on a PC or phone.
-4. Choose a folder, then a file. "Check all files here" checks a whole folder.
+5. Choose a folder, then a file. "Check all files here" checks a whole folder, 20 seconds at a time, with a Continue button.
 
 **Choosing the file in a web explorer (websrv):** copy the folder `FileType` to `/data/homebrew/`, open websrv
 (`http://<PS5 address>:8080`), start **File Type** and pick the file. The PS5 Web File Manager and PS5 File Explorer have no
 way to pass a marked file to another program: choose it on this ELF's page, or paste its path there.
 
 Anyone on your home network can open the page while it runs and see file names. "Stop this program" ends it.
+
+## How it protects the console
+
+- It runs as a process of its own. It changes no files, settings or other programs, and opens no devices.
+- One start and one end (`src/life.c`): every normal end closes and frees everything, and the `END` line in the log counts what is left (0).
+- A crash is logged and shown on the screen, then the program is gone. The system takes back what it held.
+- A watchdog ends it when nothing moves for 30 seconds, for example a drive that does not answer, and says at which step.
+- Limits: 5 s for a request, 20 s to send a page, 10 s to read a folder, 20 s per folder check, 4 MB per page, 2 MB of log per run.
+- Not used for 15 minutes: it ends itself.
+- Not in its power: a drive that hangs inside the system can hold the process until the drive answers or is unplugged; and at the
+  start the SDK sets the rights of this one process in the kernel, as every payload made with it does.
 
 ## When something goes wrong
 
@@ -44,5 +58,5 @@ Send the log along when asking for a fix. It holds file names and the console's 
 ## Building
 
 `./build.sh <zig.exe> <ps5-payload-sdk folder>` in Git Bash, with zig 0.17.1 (ziglang.org) and ps5-payload-sdk v0.50
-(github.com/ps5-payload-dev/sdk). It also runs the tests. A new file type goes into `identify()` in `src/detect.c`, its advice into
+(github.com/ps5-payload-dev/sdk). It also runs the tests, among them `tests/test_life.py`, which forces crashes, hangs, lack of memory, a full drive and slow connections. A new file type goes into `identify()` in `src/detect.c`, its advice into
 `src/advice.c`, a sample into `tests/make_samples.py`. Licence: GPLv3 or later, as the SDK.

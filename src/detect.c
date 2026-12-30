@@ -2,6 +2,7 @@
    Layouts: ShadowMountPlus README, MkPFS (PFS / PFSC), ps5-web-file-manager pkg_info.c (packages),
    FreeBSD ffs/fs.h (UFS2), exFAT specification, psdevwiki (SELF, SLB2). */
 #include "detect.h"
+#include "res.h"
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -21,6 +22,8 @@
 #define HEAD 8192
 
 typedef struct { int fd; uint64_t size; const char *path; } src_t;
+
+static void shut(int fd) { close(fd); g_files--; }
 
 static size_t rd(const src_t *s, uint64_t off, void *buf, size_t n) {
   size_t got = 0;
@@ -142,7 +145,7 @@ static void inner_text(result_t *r) {
 
 static void do_zip(const src_t *s, const uint8_t *h, result_t *r) {
   size_t tn = s->size < 66000 ? (size_t)s->size : 66000;
-  uint8_t *t = malloc(tn), *cd = NULL;
+  uint8_t *t = mem_new(tn), *cd = NULL;
   uint64_t cdo = 0, cds = 0, total = 0;
   int jar = 0, apk = 0, office = 0, found = 0;
   char first[160] = "";
@@ -163,11 +166,14 @@ static void do_zip(const src_t *s, const uint8_t *h, result_t *r) {
       if (!i) break;
     }
   }
-  if (!found) {
+  if (!t) {
+    WARN("Not enough memory to look inside.\n");
+  } else if (!found) {
     WARN("The end record of the ZIP is missing: the file is cut short, or one part of a split archive.\n");
   } else {
     size_t cn = cds < (2u << 20) ? (size_t)cds : 2u << 20;
-    cd = malloc(cn + 1);
+    cd = mem_new(cn + 1);
+    if (!cd) WARN("Not enough memory to look inside.\n");
     size_t got = cd ? rd(s, cdo, cd, cn) : 0;
     for (size_t p = 0; p + 46 <= got && le32(cd + p) == 0x02014b50;) {
       size_t nl = le16(cd + p + 28), xl = le16(cd + p + 30), cl = le16(cd + p + 32);
@@ -190,7 +196,7 @@ static void do_zip(const src_t *s, const uint8_t *h, result_t *r) {
   else if (office) { r->kind = K_OFFICE; strcpy(r->name, "Office document (a ZIP)"); strcpy(r->exts, "|docx|xlsx|pptx|vsix|nupkg|"); add(r->evidence, sizeof r->evidence, " + [Content_Types].xml inside"); }
   inner_text(r);
   if (r->inner & IN_ENCRYPTED) WARN("The archive needs a password.\n");
-  free(t); free(cd);
+  mem_free(t); mem_free(cd);
 }
 
 static int tar_ok(const uint8_t *b) { /* checksum, so old tars without "ustar" count too */
@@ -210,10 +216,10 @@ static void do_gz(const src_t *s, const uint8_t *h, size_t n, result_t *r) {
   if (h[3] & 2) p += 2;
   if (name[0]) DET("Original file name: %s\n", name);
   if (p >= s->size) return;
-  size_t cap = 65536; uint8_t *in = malloc(cap);
+  size_t cap = 65536; uint8_t *in = mem_new(cap);
   size_t got = in ? rd(s, p, in, cap) : 0;
   int k = got ? inflate_head(in, got, out, sizeof out) : -1;
-  free(in);
+  mem_free(in);
   if (k == 512 && tar_ok(out)) {
     r->kind = K_TARGZ; strcpy(r->exts, "|tar.gz|tgz|"); strcpy(r->name, "tar.gz archive (tar inside gzip)");
     add(r->evidence, sizeof r->evidence, "; unpacked, it starts with a tar header");
@@ -362,7 +368,7 @@ static void do_text(const src_t *s, const uint8_t *h, size_t n, result_t *r) {
   static const char *const lua[] = {"\nlocal ", "local function ", " then\n", "\nend\n", "elseif ", " ~= ", "--[[", "function(", "require(", " .. ", "= nil", 0};
   char l[512], v[64]; char *t; const uint8_t *p = h;
   size_t cap = s->size < 262144 ? (size_t)s->size : 262144, got;
-  if (!(t = malloc(cap + 1))) return;
+  if (!(t = mem_new(cap + 1))) { is(r, K_UNKNOWN, "", "Text, kind not known", "not enough memory to read it"); return; }
   got = rd(s, 0, t, cap);
   { size_t o = 0; for (size_t i = 0; i < got; i++) if (t[i] != '\r') t[o++] = t[i]; t[o] = 0; }
   lower(l, sizeof l, path_base(s->path));
@@ -399,7 +405,7 @@ static void do_text(const src_t *s, const uint8_t *h, size_t n, result_t *r) {
       r->by_name = 1;
     } else is(r, K_TEXT, "|txt|md|ini|cfg|conf|lst|log|csv|yml|yaml|c|h|py|bat|ps1|toml|cmd|css|", "Plain text", "only text characters in the first %u bytes", (unsigned)n);
   }
-  free(t);
+  mem_free(t);
 }
 
 static void do_riff(const uint8_t *h, size_t n, result_t *r) {
@@ -523,12 +529,13 @@ int detect_path(const char *path, result_t *r) {
   r->size = (uint64_t)st.st_size;
   if (!r->size) { is(r, K_EMPTY, "", "Empty file", "0 bytes"); WARN("The file holds nothing: copy or download it again.\n"); return 0; }
   if ((s.fd = open(path, OPEN_FLAGS)) < 0) return errno ? errno : EIO;
+  g_files++;
   s.size = r->size; s.path = path;
-  if (!(h = calloc(1, HEAD + 1))) { close(s.fd); return ENOMEM; }
+  if (!(h = mem_new(HEAD + 1))) { shut(s.fd); return ENOMEM; }
   size_t n = rd(&s, 0, h, HEAD);
-  if (!n) { free(h); close(s.fd); return EIO; }
+  if (!n) { mem_free(h); shut(s.fd); return EIO; }
   for (size_t i = 0; i < n && i < 64; i++) sprintf(r->first + i * 3, "%02X ", h[i]);
   identify(&s, h, n, r);
-  free(h); close(s.fd);
+  mem_free(h); shut(s.fd);
   return 0;
 }

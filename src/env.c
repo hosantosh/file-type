@@ -1,6 +1,8 @@
 /* PS5 File Type - elfldr, ShadowMount+ and web explorers: running, version, compatible. GPLv3 or later. */
 #include "env.h"
+#include "life.h"
 #include "log.h"
+#include "res.h"
 #include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
@@ -13,16 +15,23 @@ const char *fw_text(uint32_t fw, char *b, size_t cap) {
   return b;
 }
 
-int http_local(int port, const char *path, const char *body, char *out, size_t cap, int *status) {
-  sock_t s; char q[1700]; size_t got = 0;
+/* `ms` is the limit for the whole exchange, however slowly the other side answers */
+int http_local_t(int ms, int port, const char *path, const char *body, char *out, size_t cap, int *status) {
+  sock_t s; char q[4400]; size_t got = 0, n, at = 0; long long end = plat_ms() + ms;
   out[0] = 0; if (status) *status = 0;
-  if (plat_connect(port, 800, &s)) return -1;
-  plat_sock_timeout(s, 1500);
-  int n = body ? snprintf(q, sizeof q, "POST %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Type: application/json\r\nContent-Length: %u\r\nConnection: close\r\n\r\n%s", path, port, (unsigned)strlen(body), body)
+  int k = body ? snprintf(q, sizeof q, "POST %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Type: application/json\r\nContent-Length: %u\r\nConnection: close\r\n\r\n%s", path, port, (unsigned)strlen(body), body)
                : snprintf(q, sizeof q, "GET %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nConnection: close\r\n\r\n", path, port);
-  if (n >= (int)sizeof q || send(s, q, (size_t)n, 0) != n) { sock_close(s); return -1; }
-  while (got + 1 < cap) { int k = (int)recv(s, out + got, cap - 1 - got, 0); if (k <= 0) break; got += (size_t)k; }
-  sock_close(s);
+  if (k < 0 || k >= (int)sizeof q || plat_connect(port, 800, &s)) return -1;
+  g_socks++; n = (size_t)k;
+  while (got + 1 < cap && plat_ms() < end) {
+    beat();
+    int w = plat_wait(s, at < n, 200);
+    if (w < 0 && at < n) break;
+    if (!w) continue;
+    if (at < n) { k = (int)send(s, q + at, n - at, 0); if (k > 0) at += (size_t)k; else if (!plat_again()) break; }
+    else { k = (int)recv(s, out + got, cap - 1 - got, 0); if (k > 0) got += (size_t)k; else if (!k || !plat_again()) break; }
+  }
+  sock_close(s); g_socks--;
   out[got] = 0;
   if (strncmp(out, "HTTP/1.", 7)) return -1;
   if (status) *status = atoi(out + 9);
@@ -32,6 +41,7 @@ int http_local(int port, const char *path, const char *body, char *out, size_t c
   memmove(out, b, got + 1);
   return (int)got;
 }
+int http_local(int port, const char *path, const char *body, char *out, size_t cap, int *status) { return http_local_t(2500, port, path, body, out, cap, status); }
 
 int json_get(const char *t, const char *key, char *out, size_t cap) {
   char k[64]; size_t o = 0; snprintf(k, sizeof k, "\"%s\"", key);

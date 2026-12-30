@@ -21,6 +21,7 @@ const char *fw_text(uint32_t fw, char *b, size_t cap);
 int sm_compat(const char *version, uint32_t fw);
 int json_get(const char *t, const char *key, char *out, size_t cap);
 /* body of the answer, or -1. `body` NULL = GET */
+int http_local_t(int ms, int port, const char *path, const char *body, char *out, size_t cap, int *status);
 int http_local(int port, const char *path, const char *body, char *out, size_t cap, int *status);
 
 /* what to open or install the file with; lines end with \n */

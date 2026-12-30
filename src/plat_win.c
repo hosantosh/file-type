@@ -1,6 +1,8 @@
 /* PC test build only. FT_PROCS="elfldr.elf:50,websrv.elf:60" and FT_FW=14200000 stand in for the console. */
+#include "life.h"
 #include "plat.h"
 #include <direct.h>
+#include <errno.h>
 #include <io.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,12 +20,30 @@ int plat_procs(proc_t *o, int max) {
 }
 void plat_name_self(const char *n) { (void)n; }
 void plat_notify(const char *t) { printf("[notification] %s\n", t); fflush(stdout); }
-void plat_crash_handlers(void) {}
-void plat_sock_timeout(sock_t s, int ms) { DWORD t = (DWORD)ms; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, (char *)&t, sizeof t); setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (char *)&t, sizeof t); }
+static LONG WINAPI on_crash(EXCEPTION_POINTERS *e) { (void)e; life_crash("test exception"); return 0; }
+void plat_crash_handlers(void) { SetUnhandledExceptionFilter(on_crash); }
+int plat_nonblock(sock_t s) { u_long on = 1; return ioctlsocket(s, FIONBIO, &on); }
+int plat_wait(sock_t s, int out, int ms) {
+  WSAPOLLFD p = { s, out ? POLLOUT : POLLIN, 0 }; int k = WSAPoll(&p, 1, ms);
+  return k < 0 ? -1 : !k ? 0 : p.revents & (out ? POLLOUT : POLLIN) ? 1 : -1;
+}
+int plat_again(void) { return WSAGetLastError() == WSAEWOULDBLOCK; }
+long plat_write(int fd, const char *p, size_t n) { if (getenv("FT_FULL")) { errno = ENOSPC; return -1; } return _write(fd, p, (unsigned)n); }
+long long plat_ms(void) { return (long long)GetTickCount64(); }
+int plat_tune(const char *name, int normal) { const char *e = getenv(name); return e ? atoi(e) : normal; }
+void plat_exit_now(int code) { TerminateProcess(GetCurrentProcess(), (UINT)code); for (;;) ; }
+void plat_last_resort(int s) { (void)s; }
+static HANDLE g_thread;
+static DWORD WINAPI thread_main(void *f) { ((void (*)(void))f)(); return 0; }
+int plat_thread_start(void (*f)(void)) { g_thread = CreateThread(0, 0, thread_main, (void *)f, 0, 0); return !g_thread; }
+void plat_thread_join(void) { WaitForSingleObject(g_thread, INFINITE); CloseHandle(g_thread); }
+void plat_test_hook(const char *p) { if (strstr(p, "HOOK-crash")) { volatile int *q = 0; *q = 1; } if (strstr(p, "HOOK-hang")) Sleep(INFINITE); if (strstr(p, "HOOK-slow")) Sleep(300); }
 int plat_connect(int port, int ms, sock_t *out) {
   struct sockaddr_in a = {0}; (void)ms; sock_t s = socket(AF_INET, SOCK_STREAM, 0);
   a.sin_family = AF_INET; a.sin_port = htons((u_short)port); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  { struct { USHORT rtt; UCHAR syn; } r = { 0xffff, 0xfe }; DWORD g; WSAIoctl(s, _WSAIOW(IOC_VENDOR, 17), &r, sizeof r, 0, 0, &g, 0, 0); } /* a closed port answers at once, as on the console */
   if (connect(s, (struct sockaddr *)&a, sizeof a)) { closesocket(s); return -1; }
+  if (plat_nonblock(s)) { closesocket(s); return -1; }
   *out = s; return 0;
 }
 void plat_sync(int fd) { (void)fd; }
