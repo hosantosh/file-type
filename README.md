@@ -114,3 +114,5 @@ Send the log along when asking for a fix. It holds file names and the console's 
 `./build.sh <zig.exe> <ps5-payload-sdk folder>` in Git Bash, with zig 0.17.1 (ziglang.org) and ps5-payload-sdk v0.50
 (github.com/ps5-payload-dev/sdk). The icon's source is `icon/icon0.svg`. The build also runs the tests, among them `tests/test_life.py`, which forces crashes, hangs, lack of memory, a full drive and slow connections. A new file type goes into `identify()` in `src/detect.c`, its advice into
 `src/advice.c`, a sample into `tests/make_samples.py`. Licence: GPLv3 or later, as the SDK.
+
+Built with assistance from Claude.
