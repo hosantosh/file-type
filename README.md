@@ -50,10 +50,9 @@ if you press its button. `filetype.elf` is all you need; nothing else has to be 
 | Icon | Added by a separate program with the same code (8 seconds; firmware 14.20 needs the way through all apps); it opens the page |
 | 1.5 | Replaced 1.4 and runs |
 | 1.6, 1.7 | Each replaced the one before and runs; the layout was looked at on the TV. 1.7 lists kstuff and ShadowMount+ as running |
-| 1.8 | Replaced 1.7 and runs; the table of packages came up for a picture |
+| 1.8 | Replaced 1.7 and runs; the table of packages came up, and its links open in the PS5's own browser. An open page loaded the new version by itself |
 
-**Not tried on a console yet,** only on a PC: the button that adds the icon, a page that loads a new version by itself, the links to packages in the PS5's own
-browser, showing nexHEN and etaHEN, the crash report, and the watchdog ending a hang. kstuff and ShadowMount+ happened to be loaded during these tests;
+**Not tried on a console yet,** only on a PC: the button that adds the icon, showing nexHEN and etaHEN, the crash report, and the watchdog ending a hang. kstuff and ShadowMount+ happened to be loaded during these tests;
 File Type does not use them, but it has not been run without them yet.
 
 ## Use
