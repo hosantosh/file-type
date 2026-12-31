@@ -43,7 +43,9 @@ void plat_exit_now(int code) __attribute__((noreturn));
 void plat_last_resort(int seconds);           /* the system ends the program after this, whatever happens */
 int plat_tune(const char *name, int normal);  /* PC test only: shorter limits; on the console always `normal` */
 #ifdef _WIN32
+#define plat_env(n) getenv(n)
 void plat_test_hook(const char *path);        /* PC test only: names that crash or hang on purpose */
 #else
+#define plat_env(n) ((const char *)0)         /* PC test settings; the console has none */
 #define plat_test_hook(p) ((void)0)
 #endif

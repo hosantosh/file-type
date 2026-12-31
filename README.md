@@ -1,4 +1,4 @@
-# PS5 File Type 1.8 (31 Dec 2026)
+# PS5 File Type 1.9 (31 Dec 2026)
 
 **Find out what a file on your PS5 really is, and which program opens it.**
 
@@ -16,15 +16,15 @@ archive? PS5 File Type looks inside the file instead of trusting its name.
 
 **Download:** `filetype.elf` from the [latest release](https://github.com/hosantosh/file-type/releases/latest), or [straight from the repository](https://github.com/hosantosh/file-type/raw/main/filetype.elf).
 
-It is made for personal use with your own files and has been run on one console, with firmware 14.20. It does not jailbreak anything, and it does not
+It is made for personal use with your own files and has been run on one console only, with firmware 14.20. It does not jailbreak anything, and it does not
 unpack, decrypt or install files.
 
 ## What you need
 
 | | |
 |---|---|
-| **Console** | A jailbroken PS5. **Tested firmware: 14.20 only.** Other versions may work, but nobody has tried |
-| **ELF loader (required)** | [elfldr](https://github.com/ps5-payload-dev/elfldr) listening on **port 9021**; v0.28 or newer for firmware 14.xx. Another loader has to give the program the same kernel access as elfldr; none was tested |
+| **Console** | A jailbroken PS5. Made to start on firmware **1.00 to 14.42**; **tested on 14.20 only**, see [Firmware](#firmware) |
+| **ELF loader (required)** | [elfldr](https://github.com/ps5-payload-dev/elfldr) listening on **port 9021**, in a build made for your firmware, see [Firmware](#firmware). Another loader has to give the program the same kernel access as elfldr; none was tested |
 | **To send it** | `send-filetype.ps1` (Windows PowerShell), any payload sender, or [Payload Manager](https://github.com/itsPLK/ps5-payload-manager) on the console |
 | **Ports it uses** | 9797 for its page; 9798 only while it asks whether to replace a running copy |
 
@@ -32,9 +32,26 @@ Nothing else has to be loaded.
 
 None of these programs is included here. Please get them from their own pages.
 
+## Firmware
+
+A program for the PS5 has to know the console's firmware version: at its start, the SDK's code sets the rights of the program in the kernel, and the places
+for that differ by version. On a version it does not know, the program ends at once, without a message. File Type 1.9 knows these:
+
+1.00-1.02, 1.05, 1.10-1.14, 2.00, 2.20-2.30, 2.50, 2.70, 3.00-3.21, 4.00-4.03, 4.50, 4.51, 5.00-5.10, 5.50, 6.00, 6.02, 6.50, 7.00-7.61, 8.00-8.60,
+9.00-9.60, 10.00-10.60, 11.00-11.60, 12.00-12.70, 13.00-13.60, 14.00, 14.10, 14.20, 14.22, **14.23, 14.40, 14.42** (the last three since 1.9).
+
+| Firmware | ELF loader | File Type |
+|---|---|---|
+| 1.00 to 13.60 | elfldr, any recent release | Should start; not tried |
+| 14.00 to 14.22 | elfldr v0.28 or newer | 14.20 tested; the others should start |
+| 14.23, 14.40, 14.42 | The one that comes with your jailbreak. elfldr's own release v0.28 does not know these versions | Should start from 1.9 on; not tried |
+
+Whatever the firmware, send the small start test first (`filetype-test.elf`, see [Use](#use)). If nothing appears on the screen, the loader or the firmware
+does not fit. Please report what you see, with the firmware version.
+
 ## Details
 
-`filetype.elf` for a jailbroken PS5 (made for firmware 14.20). It reads a file's header, says what the file really is,
+`filetype.elf` for a jailbroken PS5. It reads a file's header, says what the file really is,
 whether its name fits, what opens or installs it, and which packages handle its type. It also shows whether elfldr is running and, under "All payload processes",
 which of kstuff, nexHEN, etaHEN, ShadowMount+ and the web explorers are. It only reads files. The only things it writes are `launch.log`, `launch.old.log` and a small `running` mark beside them, and the icon for the Media bar
 if you press its button. `filetype.elf` is all you need; nothing else has to be copied to the PS5.
@@ -51,6 +68,7 @@ if you press its button. `filetype.elf` is all you need; nothing else has to be 
 | 1.5 | Replaced 1.4 and runs |
 | 1.6, 1.7 | Each replaced the one before and runs; the layout was looked at on the TV. 1.7 lists kstuff and ShadowMount+ as running |
 | 1.8 | Replaced 1.7 and runs; the table of packages came up, and its links open in the PS5's own browser. An open page loaded the new version by itself |
+| 1.9 | Start test (8 checks passed) with the newer start-up code; starts, finds elfldr, and its page opens in the PS5's browser |
 
 **Not tried on a console yet,** only on a PC: the button that adds the icon, showing nexHEN and etaHEN, the crash report, and the watchdog ending a hang. kstuff and ShadowMount+ happened to be loaded during these tests;
 File Type does not use them, but it has not been run without them yet.
@@ -163,7 +181,7 @@ Send the log along when asking for a fix. It holds file names and the console's 
 
 - The table of packages is a fixed list (`src/packages.c`): a new or moved project needs an update of File Type.
 - kstuff, nexHEN and etaHEN are found by their process names; File Type found no way to ask them for a version, so it says "Version not reported".
-- elfldr tells no version number to anyone. Firmware 14.xx needs v0.28 or newer, so a running one is at least that, or patched.
+- elfldr tells no version number to anyone.
 - `.ucp`: no public description of its header is known, so it is recognised by name only; the first bytes go into the log.
 - `.js`, `.lua` and raw `.bin` payloads have no header. Scripts are recognised by their words; a raw `.bin` cannot be proved.
 - `.ffpfs` / `.ffpfsc` follow the layout in MkPFS's source, and were tested only on made-up files, not on a real image.
@@ -172,8 +190,9 @@ Send the log along when asking for a fix. It holds file names and the console's 
 
 ## Building
 
-`./build.sh <zig.exe> <ps5-payload-sdk folder>` in Git Bash, with zig 0.17.1 (ziglang.org) and ps5-payload-sdk v0.50
-(github.com/ps5-payload-dev/sdk). The icon's source is `icon/icon0.svg`. The build also runs the tests, among them `tests/test_life.py`, which forces crashes, hangs, lack of memory, a full drive and slow connections. A new file type goes into `identify()` in `src/detect.c`, its advice into
+`./build.sh <zig.exe> <ps5-payload-sdk folder>` in Git Bash, with zig 0.17.1 (ziglang.org) and ps5-payload-sdk
+(github.com/ps5-payload-dev/sdk): release v0.50, with `target/lib/crt1.o` built from the SDK's source at commit `ca939c8` (folder `crt`), because v0.50 does not know
+firmware 14.23, 14.40 and 14.42. `tests/check_elf.py` stops the build if the SDK is too old for them. The icon's source is `icon/icon0.svg`. The build also runs the tests, among them `tests/test_life.py`, which forces crashes, hangs, lack of memory, a full drive and slow connections. A new file type goes into `identify()` in `src/detect.c`, its advice into
 `src/advice.c`, its packages into `src/packages.c`, a sample into `tests/make_samples.py`. Licence: GPLv3 or later, as the SDK.
 
 ## Credits

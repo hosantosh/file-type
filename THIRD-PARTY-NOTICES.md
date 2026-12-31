@@ -7,7 +7,7 @@ It contains the work of others listed here. Their notices stay with them.
 
 **ps5-payload-sdk v0.50**, https://github.com/ps5-payload-dev/sdk
 Its start-up code (`crt1.o`) and two parts of its C library (`dlfcn`, `syscalls`) are linked in.
-Copyright (C) 2023-2026 John Törnblom. GNU General Public License, version 3 or later. Source: the link above, tag v0.50.
+Copyright (C) 2023-2026 John Törnblom. GNU General Public License, version 3 or later. Source: the link above; tag v0.50; since File Type 1.9 the start-up code is from commit `ca939c8`.
 
 **musl** (`gmtime`, as included in the SDK's C library), https://musl.libc.org
 

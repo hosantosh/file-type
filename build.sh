@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PS5 File Type. GPLv3 or later.
 # Builds filetype.elf and filetype-test.elf, and runs the tests on this PC (Git Bash).
-#   ./build.sh <zig.exe> <ps5-payload-sdk folder>     zig 0.17.1, SDK v0.50 (see README.md)
+#   ./build.sh <zig.exe> <ps5-payload-sdk folder>     zig 0.17.1, SDK v0.50 with a newer crt1.o (see README.md)
 # KEEP=<folder> keeps the PC test programs there.
 set -e
 cd "$(dirname "$0")"
@@ -19,6 +19,7 @@ link() { local o=$1 x=$2; shift 2
   "-L$SDK/target/lib" "$SDK/target/lib/crt1.o" "$@" -lc -lSceLibcInternal -lkernel_web $x --hash-style=gnu -o "$o"; }
 link filetype.elf -ldl $W/{main,icon,detect,inflate,env,advice,packages,log,life,res,plat_ps5}.o
 link filetype-test.elf "" $W/{selftest,env,log,life,res,plat_ps5}.o
+python tests/check_elf.py filetype.elf filetype-test.elf
 PC="-target x86_64-windows-gnu -D_FILE_OFFSET_BITS=64 -O0 -Wall -fsanitize=undefined -fno-sanitize-recover=undefined"; S="src/detect.c src/inflate.c src/res.c"; L="src/env.c src/log.c src/life.c src/plat_win.c"
 bg "$ZIG" cc $PC tests/test_detect.c $S -o "$W/t.exe"
 bg "$ZIG" cc $PC tests/test_env.c src/packages.c $S $L -lws2_32 -o "$W/e.exe"

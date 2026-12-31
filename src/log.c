@@ -69,7 +69,7 @@ static int try_dir(const char *d) { /* counts only if a line can really be writt
 
 void log_open(void) {
   static const char *const dirs[] = {"/data/filetype", "/mnt/usb0/filetype", "/mnt/usb1/filetype", "/user/temp/filetype", 0};
-  const char *own = getenv("FILETYPE_DIR"); int ok = own && try_dir(own), first = 0;
+  const char *own = plat_env("FILETYPE_DIR"); int ok = own && try_dir(own), first = 0;
   for (int i = 0; !ok && dirs[i]; i++) { ok = try_dir(dirs[i]); if (!ok && !i) first = errno; }
   if (!ok) { g_logpath[0] = 0; g_logerr = first ? first : EIO; log_line("ERROR no log file could be made (%s); messages go only to the sender and the screen", strerror(first)); return; }
   log_line("log file: %s", g_logpath);

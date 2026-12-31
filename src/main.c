@@ -22,7 +22,7 @@
 #include <unistd.h>
 
 #ifndef VERSION
-#define VERSION "1.8"
+#define VERSION "1.9"
 #endif
 #ifndef BUILD_DATE
 #define BUILD_DATE "(no date)"
@@ -176,7 +176,7 @@ static void place(sb_t *b, const char *path, const char *name, const char *icon)
 }
 
 static void page_home(sb_t *b, const char *host) {
-  char fw[24], p[32], name[32]; struct stat st; const char *extra = getenv("FILETYPE_ROOT"); int usb = 0;
+  char fw[24], p[32], name[32]; struct stat st; const char *extra = plat_env("FILETYPE_ROOT"); int usb = 0;
   env_fresh(0);
   head(b, "PS5 File Type", NULL, 1);
   out(b, "<div class=\"top hi\"><div><h1>What is this file, really?</h1><p class=\"dim\">Choose a place, then a file. You see its real type and what opens it.</p></div><div class=\"acts\"><a class=\"b\" href=\"/status\">" ICON("again") "Refresh</a><a class=\"b\" href=\"/log\">" ICON("doc") "Show log</a></div></div><h2>Places</h2><div class=\"grid\">");

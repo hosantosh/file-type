@@ -24,6 +24,12 @@
 typedef struct { char unused[45]; char message[3075]; } notify_request_t;
 int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
 
+/* The SDK's start-up code refuses to start a program when the console lacks one function that it names. These three are not
+   seen in other payloads, so they are optional: without them the program still runs on a firmware that has them not. */
+#pragma weak sigaltstack
+#pragma weak alarm
+#pragma weak _exit
+
 extern char __text_start[] __attribute__((visibility("hidden")));
 extern char __text_end[] __attribute__((visibility("hidden")));
 
@@ -58,6 +64,7 @@ void plat_notify(const char *t) {
   sceKernelSendNotificationRequest(0, &r, sizeof r, 0);
 }
 
+static char *put(char *p, const char *t) { while ((*p = *t++)) p++; return p; }
 static char *hex(char *p, uint64_t v) {
   *p++ = '0'; *p++ = 'x';
   int s = 60; while (s > 0 && !(v >> s & 15)) s -= 4;
@@ -71,11 +78,11 @@ static void on_crash(int sig, siginfo_t *si, void *uc) {
   static char b[300]; char *p = b; const uint64_t *u = uc;
   uint64_t a = (uint64_t)__text_start, z = (uint64_t)__text_end;
   const char *n = sig == SIGSEGV ? "SIGSEGV (bad memory)" : sig == SIGBUS ? "SIGBUS" : sig == SIGILL ? "SIGILL" : sig == SIGFPE ? "SIGFPE" : sig == SIGABRT ? "SIGABRT" : sig == SIGSYS ? "SIGSYS (blocked call)" : "signal";
-  p = stpcpy(p, n); p = stpcpy(p, " at address "); p = hex(p, si ? (uint64_t)si->si_addr : 0);
+  p = put(p, n); p = put(p, " at address "); p = hex(p, si ? (uint64_t)si->si_addr : 0);
   /* where in the program: mc_rip is at 0xB0 in FreeBSD's layout and at 0xE0 in Sony's */
   if (u) {
     static const int at[2] = {0xb0 / 8, 0xe0 / 8};
-    for (int i = 0; i < 2; i++) if (u[at[i]] >= a && u[at[i]] < z) { p = stpcpy(p, ", code offset "); p = hex(p, u[at[i]] - a); }
+    for (int i = 0; i < 2; i++) if (u[at[i]] >= a && u[at[i]] < z) { p = put(p, ", code offset "); p = hex(p, u[at[i]] - a); }
   }
   life_crash(b);
 }
@@ -85,8 +92,8 @@ void plat_crash_handlers(void) {
   static char stack[65536]; stack_t ss; struct sigaction sa;
   static const int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGSYS};
   memset(&ss, 0, sizeof ss); ss.ss_sp = stack; ss.ss_size = sizeof stack;
-  int alt = !sigaltstack(&ss, 0);
-  if (!alt) log_line("WARN sigaltstack: %s", strerror(errno));
+  int alt = sigaltstack && !sigaltstack(&ss, 0);
+  if (!alt) log_line("WARN sigaltstack: %s", sigaltstack ? strerror(errno) : "this firmware has none");
   memset(&sa, 0, sizeof sa); sa.sa_sigaction = on_crash; sa.sa_flags = SA_SIGINFO | (alt ? SA_ONSTACK : 0);
   for (unsigned i = 0; i < sizeof sigs / sizeof *sigs; i++)
     if (sigaction(sigs[i], &sa, 0)) log_line("WARN no crash report for signal %d: %s", sigs[i], strerror(errno));
@@ -121,8 +128,8 @@ void plat_sleep_ms(int ms) { usleep((useconds_t)ms * 1000); }
 long plat_write(int fd, const char *p, size_t n) { return (long)write(fd, p, n); }
 long long plat_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000LL + t.tv_nsec / 1000000; }
 int plat_tune(const char *name, int normal) { (void)name; return normal; }
-void plat_exit_now(int code) { _exit(code); }
-void plat_last_resort(int s) { signal(SIGALRM, SIG_DFL); alarm((unsigned)s); }
+void plat_exit_now(int code) { if (_exit) _exit(code); for (;;) syscall(SYS_exit, code); }
+void plat_last_resort(int s) { if (!alarm) return; signal(SIGALRM, SIG_DFL); alarm((unsigned)s); }
 static pthread_t g_thread;
 static void *thread_main(void *f) { ((void (*)(void))f)(); return NULL; }
 int plat_thread_start(void (*f)(void)) { return pthread_create(&g_thread, NULL, thread_main, (void *)f); }

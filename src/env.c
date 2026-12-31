@@ -63,7 +63,7 @@ static int sm_num(const char *v) {
   if (!strncmp(v + n, "beta", 4)) { c = 0; sscanf(v + n + 4, "%d%c", &c, &l); }
   /* the release named "1.17beta13b" follows 1.7beta13a in the project's own list: a slip for 1.7 */
   if (a == 1 && b == 17 && c == 13) b = 7;
-  if (!islower((unsigned char)l)) l = 'a' - 1;
+  if (l < 'a' || l > 'z') l = 'a' - 1;
   return a * 10000000 + b * 100000 * 3 + c * 27 + (l - 'a' + 1);
 }
 
@@ -120,7 +120,7 @@ void env_check(env_t *e) {
   l->port = busy == 1 ? 9021 : 0;
   if (l->pid && busy == 1) {
     l->compat = C_YES;
-    if (e->fw >= 0x14000000) snprintf(l->note, sizeof l->note, "elfldr tells no version number. Firmware 14.xx needs v0.28 or newer, so yours is v0.28+ or a build patched for 14.xx.");
+    if (e->fw >= 0x14000000) snprintf(l->note, sizeof l->note, "elfldr tells no version number. It runs, so it is one made for this firmware.");
     else snprintf(l->note, sizeof l->note, "elfldr tells no version number.");
   } else if (l->pid) { l->compat = C_NO; snprintf(l->note, sizeof l->note, "The process is there but port 9021 is not open: send elfldr again."); }
   else if (busy == 1) { l->compat = C_UNSURE; snprintf(l->note, sizeof l->note, "No process named elfldr.elf, but something else listens on port 9021: another ELF loader (for example the exploit's own)."); }

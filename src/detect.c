@@ -534,7 +534,7 @@ int detect_path(const char *path, result_t *r) {
   if (!(h = mem_new(HEAD + 1))) { shut(s.fd); return ENOMEM; }
   size_t n = rd(&s, 0, h, HEAD);
   if (!n) { mem_free(h); shut(s.fd); return EIO; }
-  for (size_t i = 0; i < n && i < 64; i++) sprintf(r->first + i * 3, "%02X ", h[i]);
+  for (size_t i = 0; i < n && i < 64; i++) snprintf(r->first + i * 3, 4, "%02X ", h[i]);
   identify(&s, h, n, r);
   mem_free(h); shut(s.fd);
   return 0;
